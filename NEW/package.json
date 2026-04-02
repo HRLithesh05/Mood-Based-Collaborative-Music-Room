@@ -1,0 +1,15 @@
+{
+  "name": "mood-room-new",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "install:all": "npm install --workspaces",
+    "dev:server": "npm run dev -w @new/server",
+    "dev:client": "npm run dev -w @new/client",
+    "build:client": "npm run build -w @new/client"
+  }
+}

@@ -1,0 +1,118 @@
+╔════════════════════════════════════════════════════════════════════╗
+║                                                                    ║
+║              🎵 MOOD-BASED COLLABORATIVE MUSIC ROOM 🎵             ║
+║                       STARTUP INSTRUCTIONS                         ║
+║                                                                    ║
+╚════════════════════════════════════════════════════════════════════╝
+
+
+📍 STEP 1: Navigate to ROOT Folder
+═══════════════════════════════════════════════════════════════════
+
+Open Command Prompt or Terminal and type:
+
+    cd "c:\Users\HR Lithesh\Downloads\fsd project\Mood-Based-Collaborative-Music-Room"
+
+⚠️  IMPORTANT: Stay in this ROOT folder for all commands!
+    DO NOT cd into apps/server or apps/client!
+
+
+📍 STEP 2: Start Backend Server (Terminal 1)
+═══════════════════════════════════════════════════════════════════
+
+In your terminal, run:
+
+    npm run dev:server
+
+Wait for this message:
+    ✓ Server running on port 5000
+    ✓ MongoDB connected successfully
+
+🟢 Leave this terminal window OPEN and RUNNING!
+
+
+📍 STEP 3: Start Frontend (Terminal 2)
+═══════════════════════════════════════════════════════════════════
+
+Open a NEW terminal window, navigate to ROOT again:
+
+    cd "c:\Users\HR Lithesh\Downloads\fsd project\Mood-Based-Collaborative-Music-Room"
+
+Then run:
+
+    npm run dev:client
+
+Wait for this message:
+    ➜  Local:   http://localhost:5173/
+
+🟢 Leave this terminal window OPEN and RUNNING too!
+
+
+📍 STEP 4: Open in Browser
+═══════════════════════════════════════════════════════════════════
+
+Open your browser and go to:
+
+    http://localhost:5173
+
+You should see:
+    ✨ Beautiful dark purple/cyan themed landing page
+    ✨ "Enter the Greenhouse" animated text
+    ✨ "Get Started" button
+
+
+═══════════════════════════════════════════════════════════════════
+                            🎊 SUCCESS! 🎊
+═══════════════════════════════════════════════════════════════════
+
+Your music room is now running! Try these features:
+
+1. Click "Get Started" → Connect with Spotify
+2. Create a room with a theme
+3. Select your mood (AI detection or quick select)
+4. Add music to the queue
+5. Invite friends using QR code or room code
+
+
+═══════════════════════════════════════════════════════════════════
+                        ⚡ EVEN EASIER WAY ⚡
+═══════════════════════════════════════════════════════════════════
+
+Instead of typing commands, just DOUBLE-CLICK these files:
+
+1. CHECK-STATUS.bat   → Checks if everything is ready
+2. START-PROJECT.bat  → Automatically starts both servers
+
+Then open http://localhost:5173 in your browser!
+
+
+═══════════════════════════════════════════════════════════════════
+                      ❌ COMMON MISTAKES ❌
+═══════════════════════════════════════════════════════════════════
+
+DON'T do this:
+    ❌ cd apps/server && npm start
+    ❌ cd apps/client && npm start
+
+This project uses npm workspaces and MUST run from ROOT!
+
+DO this:
+    ✅ Stay in ROOT folder
+    ✅ npm run dev:server (from ROOT)
+    ✅ npm run dev:client (from ROOT)
+
+
+═══════════════════════════════════════════════════════════════════
+                        📚 NEED MORE HELP? 📚
+═══════════════════════════════════════════════════════════════════
+
+Read these files in the project folder:
+
+→ TROUBLESHOOTING.md  - Detailed error fixes
+→ HOW_TO_RUN.md       - Complete setup guide
+→ START_HERE.md       - Quick reference
+
+
+═══════════════════════════════════════════════════════════════════
+                      🎉 ENJOY YOUR MUSIC ROOM! 🎉
+═══════════════════════════════════════════════════════════════════

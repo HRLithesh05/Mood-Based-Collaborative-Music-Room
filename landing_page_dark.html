@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Manrope:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "on-tertiary-container": "#400026",
+              "error-container": "#a70138",
+              "secondary-dim": "#00e5ee",
+              "on-primary": "#4f006d",
+              "surface-bright": "#2c2c2d",
+              "error-dim": "#d73357",
+              "on-secondary": "#00575b",
+              "secondary-fixed": "#00f4fe",
+              "inverse-primary": "#9a00d0",
+              "on-primary-fixed": "#000000",
+              "primary-container": "#d878ff",
+              "on-secondary-fixed": "#004346",
+              "surface": "#0e0e0f",
+              "on-primary-container": "#3d0055",
+              "on-error-container": "#ffb2b9",
+              "on-tertiary-fixed": "#37001f",
+              "tertiary-container": "#fa65b0",
+              "outline": "#767576",
+              "tertiary-dim": "#fd68b3",
+              "surface-container-lowest": "#000000",
+              "tertiary-fixed": "#ff8bc0",
+              "on-tertiary": "#570035",
+              "surface-container": "#1a191b",
+              "secondary": "#00f4fe",
+              "on-surface-variant": "#adaaab",
+              "primary-fixed": "#d878ff",
+              "on-secondary-container": "#dffdff",
+              "primary-dim": "#bb00fc",
+              "surface-container-low": "#131314",
+              "primary-fixed-dim": "#d061ff",
+              "on-error": "#490013",
+              "secondary-fixed-dim": "#00e5ee",
+              "surface-container-high": "#201f21",
+              "inverse-surface": "#fcf8f9",
+              "tertiary": "#ff7cba",
+              "primary": "#df8eff",
+              "error": "#ff6e84",
+              "on-surface": "#ffffff",
+              "on-secondary-fixed-variant": "#006266",
+              "on-primary-fixed-variant": "#4b0068",
+              "on-tertiary-fixed-variant": "#730048",
+              "secondary-container": "#00696e",
+              "inverse-on-surface": "#565556",
+              "background": "#0e0e0f",
+              "surface-container-highest": "#262627",
+              "surface-tint": "#df8eff",
+              "on-background": "#ffffff",
+              "surface-dim": "#0e0e0f",
+              "outline-variant": "#484849",
+              "tertiary-fixed-dim": "#ff72b7",
+              "surface-variant": "#262627"
+            },
+            fontFamily: {
+              "headline": ["Plus Jakarta Sans"],
+              "body": ["Manrope"],
+              "label": ["Manrope"]
+            },
+            borderRadius: {"DEFAULT": "1rem", "lg": "2rem", "xl": "3rem", "full": "9999px"},
+          },
+        },
+      }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .glass-card {
+            background: rgba(38, 38, 39, 0.6);
+            backdrop-filter: blur(24px);
+        }
+        .neon-glow-purple {
+            box-shadow: 0 0 40px rgba(223, 142, 255, 0.15);
+        }
+        .neon-glow-teal {
+            box-shadow: 0 0 40px rgba(0, 244, 254, 0.15);
+        }
+    </style>
+</head>
+<body class="bg-background text-on-surface font-body selection:bg-primary/30">
+<!-- TopAppBar -->
+<header class="fixed top-0 w-full z-50 bg-[#0e0e0f]/80 backdrop-blur-3xl shadow-[0_0_40px_rgba(138,43,226,0.08)]">
+<div class="flex justify-between items-center px-6 py-4 w-full max-w-7xl mx-auto">
+<div class="flex items-center gap-2">
+<span class="text-2xl font-bold tracking-tighter text-white font-headline">Mood Room</span>
+</div>
+<nav class="hidden md:flex items-center gap-8">
+<a class="text-[#df8eff] font-headline text-sm tracking-tight hover:scale-105 transition-transform duration-200" href="#">Home</a>
+<a class="text-[#adaaab] font-headline text-sm tracking-tight hover:scale-105 transition-transform duration-200" href="#">Explore</a>
+<a class="text-[#adaaab] font-headline text-sm tracking-tight hover:scale-105 transition-transform duration-200" href="#">Pricing</a>
+</nav>
+<div class="flex items-center gap-4">
+<button class="text-[#adaaab] hover:scale-105 transition-transform duration-200">
+<span class="material-symbols-outlined" data-icon="qr_code_2">qr_code_2</span>
+</button>
+<button class="text-[#adaaab] hover:scale-105 transition-transform duration-200">
+<span class="material-symbols-outlined" data-icon="account_circle">account_circle</span>
+</button>
+</div>
+</div>
+</header>
+<main class="pt-24">
+<!-- Hero Section -->
+<section class="relative min-h-[921px] flex flex-col items-center justify-center px-6 overflow-hidden">
+<!-- Background Ambient Glows -->
+<div class="absolute top-1/4 -left-20 w-96 h-96 bg-primary/20 rounded-full blur-[120px]"></div>
+<div class="absolute bottom-1/4 -right-20 w-96 h-96 bg-secondary/15 rounded-full blur-[120px]"></div>
+<div class="relative z-10 text-center max-w-5xl mx-auto">
+<span class="inline-block px-4 py-1.5 rounded-full bg-surface-container-highest text-secondary text-[10px] font-label uppercase tracking-widest mb-6 border border-outline-variant/15">
+                    Now Live: Group Sessions
+                </span>
+<h1 class="text-5xl md:text-8xl font-black font-headline tracking-tighter leading-[0.9] mb-8 bg-clip-text text-transparent bg-gradient-to-b from-white to-on-surface-variant">
+                    The Soundtrack to Your Group's Mood
+                </h1>
+<p class="text-lg md:text-xl text-on-surface-variant max-w-2xl mx-auto mb-12 font-medium">
+                    Mood Room uses AI to sense the collective energy of your space and curate the perfect auditory landscape in real-time.
+                </p>
+<div class="flex flex-col sm:flex-row items-center justify-center gap-6">
+<button class="group relative px-10 py-5 bg-gradient-to-r from-primary to-primary-container text-on-primary-container font-headline font-bold rounded-full hover:scale-105 active:scale-95 transition-all duration-300 neon-glow-purple flex items-center gap-3">
+                        Connect with Spotify
+                        <span class="material-symbols-outlined text-xl" data-icon="play_circle" style="font-variation-settings: 'FILL' 1;">play_circle</span>
+</button>
+<button class="px-10 py-5 glass-card text-on-surface font-headline font-bold rounded-full hover:bg-surface-container-highest/80 transition-all duration-300 border border-outline-variant/10">
+                        View Demo
+                    </button>
+</div>
+</div>
+<!-- Visual Anchor -->
+<div class="mt-20 w-full max-w-6xl mx-auto relative group">
+<div class="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent z-10"></div>
+<img alt="Immersive party" class="w-full h-[500px] object-cover rounded-xl grayscale group-hover:grayscale-0 transition-all duration-700 opacity-40 group-hover:opacity-80" data-alt="Cinematic shot of young diverse people dancing in a room filled with hazy neon purple and teal lighting and digital visual effects" src="https://lh3.googleusercontent.com/aida-public/AB6AXuABfkslLd-kvQ1RMXA8IqD-Pks7ih4uYvsaMFcwmzQwcAsfSRdAcKXqzv_nba0aR3TuavgsOK3AznbbW8GqZSTlMwJEIHt_YeAbdWKWpkkTtQau-EaDJ-IwqNgOEhYZoxMspT34tTpbVNYaA-5n4K3J6BjLPi4HsJ4pseQS0QtHTtDRscheN8bbWZ7_zJccIpOWwNEghmSxDiyuwsv8sIbADkCugxwiVAo7kgUZ4OqH6mdEi7mAG_TW0CCstgcDAS_-0RbsVLl_VKM"/>
+<div class="absolute -bottom-10 left-1/2 -translate-x-1/2 w-full px-6 flex justify-center gap-4 z-20">
+<div class="glass-card p-6 rounded-lg max-w-xs border border-outline-variant/20 shadow-2xl">
+<div class="flex items-center gap-4 mb-3">
+<div class="w-10 h-10 rounded-full bg-secondary flex items-center justify-center">
+<span class="material-symbols-outlined text-background font-bold" data-icon="auto_awesome">auto_awesome</span>
+</div>
+<span class="font-headline font-bold text-sm">Vibe Detected</span>
+</div>
+<p class="text-xs text-on-surface-variant font-medium">Transitioning to "Late Night Deep House" based on group heart-rate and light levels.</p>
+</div>
+</div>
+</div>
+</section>
+<!-- Features Bento Grid -->
+<section class="py-32 px-6 max-w-7xl mx-auto">
+<div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+<!-- Large Feature -->
+<div class="md:col-span-8 relative overflow-hidden bg-surface-container-low rounded-xl p-12 group hover:bg-surface-container transition-colors duration-500">
+<div class="relative z-10 h-full flex flex-col justify-between">
+<div>
+<span class="text-primary font-headline font-bold tracking-widest uppercase text-xs mb-4 block">Core Engine</span>
+<h3 class="text-4xl font-headline font-extrabold mb-6">Collaborative Moods</h3>
+<p class="text-on-surface-variant text-lg max-w-md">No more "pass the aux." Our collaborative engine blends everyone's taste into a single, cohesive stream that evolves as the party does.</p>
+</div>
+<div class="mt-12 flex -space-x-4">
+<img class="w-14 h-14 rounded-full border-4 border-surface-container-low" data-alt="Close up portrait of a young man smiling" src="https://lh3.googleusercontent.com/aida-public/AB6AXuB67pN-B1oQHciO7Ku0BZ2bFrfw4ZrU4FMIbjwIjxxZ6e3F6tFIYj2PZqJkgcujtfN9EzjeJsW1CaUW62kkB0g_ysO_3WsV92n2lO3BeFXA2ZWnciBKfgzA7NYVLrgf06nh8lvsIrZ0GJ4MXMja_KT4dL5lqpHGI8IXALYDRQzfahE3H7GWPCHdKOl1MUnTpbAsJNLGefOAmqBpaNBZScetfMxZKpHNp8jqBSAJfaGYNw66AZvCzTOuGtb4Z8aVblVYmaCcLiZ92Tc"/>
+<img class="w-14 h-14 rounded-full border-4 border-surface-container-low" data-alt="Close up portrait of a young woman laughing" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCMH9blQr9ZItIsu-W9v-eoAP55doXVgX5JjJXO8oXWW3SgFZiEdWNu7Ohj8IibMDKsUNfIiKRdDxWvkIiM5esjE7C9M9U0nrP3k4HnNNBBATYP9Hc089hQqu6ESN4Tl1Xxp5gNm0BYmuDuppah43fqzHbalItB3U1y6nsFjE6uTmg4-inSoWazk473-COvDg7VL6qwkrKLHMlbUdOsTRxqZVH6oUoPbiJ3ZQC7nFtffGlmIRsFYR3uMGRkwlkUh9o0JX4ZvKY6ZI0"/>
+<img class="w-14 h-14 rounded-full border-4 border-surface-container-low" data-alt="Close up portrait of a middle aged man with glasses" src="https://lh3.googleusercontent.com/aida-public/AB6AXuALu5LCLUCLw-9ihtETmVZVn8v7RmKvRc_d-0MR4SVdx4mC_4ZhBg142QE9uqiPcKi4dKFcP3O70NlSi_mtDN-ZogV_qD59xxbo7OiKqHzj-MVENjBrH0NWMFdR8FeaNsJGZmun4rUtzJthSNVzInyZj_v6sTUO0FN-6BOl5ZcNmW3v-XSgRlyZBfivut10UlDgz65Sig2ltx8oMJ6I6kbTRR9uQ4tIvOtNdE0wSStcdag_b66bMcJKifPsy5Vrxnj1WbcZc28_Jks"/>
+<div class="w-14 h-14 rounded-full bg-surface-container-highest border-4 border-surface-container-low flex items-center justify-center text-xs font-bold">+12</div>
+</div>
+</div>
+<div class="absolute top-0 right-0 w-1/2 h-full opacity-20 group-hover:opacity-40 transition-opacity duration-700">
+<img alt="DJ Table" class="w-full h-full object-cover grayscale" data-alt="Close-up of professional DJ decks with colorful glowing buttons in a dark club environment" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAW0yWwd6AtQAuWfTtFiflKJu4XsvjlsmskTeQ46jRWszo7OprRFjf0su8na_eY6b31TxEA55NOAGQpoyQoTvG-HxmTT772aaykjfAr-slCvOUDe39I-JUYOWWgmCTiGwq_x9qrwZBUrpAj19ddo0g1SyF1__lttKTJZ9dRZ8wMJRY1QAQZ4cgoby8RroHCIu8I21qKJfG80EcgKRoTmPdGNJjA8CTufy5kUrhCmSE0uxgxKMy5cVG_gZmNofuN6NTnjpA_tQOIKFo"/>
+</div>
+</div>
+<!-- Small Feature 1 -->
+<div class="md:col-span-4 bg-surface-container-highest rounded-xl p-8 flex flex-col justify-between border border-outline-variant/10 neon-glow-teal">
+<div class="w-12 h-12 bg-secondary/10 rounded-lg flex items-center justify-center mb-6">
+<span class="material-symbols-outlined text-secondary" data-icon="thumb_up">thumb_up</span>
+</div>
+<div>
+<h3 class="text-2xl font-headline font-bold mb-3">Real-Time Voting</h3>
+<p class="text-on-surface-variant text-sm">Every track is a democracy. Swipe to skip or double-tap to keep the vibe alive. The room decides.</p>
+</div>
+</div>
+<!-- Small Feature 2 -->
+<div class="md:col-span-4 bg-[#1a191b] rounded-xl p-8 flex flex-col justify-between border border-outline-variant/5">
+<div class="w-12 h-12 bg-tertiary/10 rounded-lg flex items-center justify-center mb-6">
+<span class="material-symbols-outlined text-tertiary" data-icon="tune">tune</span>
+</div>
+<div>
+<h3 class="text-2xl font-headline font-bold mb-3">Vibe Filters</h3>
+<p class="text-on-surface-variant text-sm">Apply 'Neon Greenhouse', 'Deep Sea', or 'Solar Flare' to instantly warp the playlist's energy profile.</p>
+</div>
+</div>
+<!-- Medium Feature -->
+<div class="md:col-span-8 bg-surface-container-low rounded-xl p-12 relative overflow-hidden group">
+<div class="absolute inset-0 bg-gradient-to-br from-secondary/5 to-primary/5"></div>
+<div class="relative z-10">
+<span class="text-secondary font-headline font-bold tracking-widest uppercase text-xs mb-4 block">AI Intelligence</span>
+<h3 class="text-4xl font-headline font-extrabold mb-6">AI-Powered Vibe Detection</h3>
+<p class="text-on-surface-variant text-lg max-w-lg">Mood Room analyzes social cues, room lighting, and even local weather to suggest the perfect sonic backdrop without you lifting a finger.</p>
+</div>
+<!-- Abstract Visualization -->
+<div class="mt-8 flex items-end gap-1 h-24">
+<div class="w-full bg-secondary/40 rounded-t-full h-1/2"></div>
+<div class="w-full bg-secondary/60 rounded-t-full h-3/4"></div>
+<div class="w-full bg-secondary/80 rounded-t-full h-full"></div>
+<div class="w-full bg-primary/80 rounded-t-full h-[90%]"></div>
+<div class="w-full bg-primary/60 rounded-t-full h-1/2"></div>
+<div class="w-full bg-primary/40 rounded-t-full h-[40%]"></div>
+<div class="w-full bg-primary/20 rounded-t-full h-[20%]"></div>
+</div>
+</div>
+</div>
+</section>
+<!-- Dynamic Experience Section -->
+<section class="py-32 relative overflow-hidden">
+<div class="max-w-7xl mx-auto px-6 grid md:grid-cols-2 gap-20 items-center">
+<div class="order-2 md:order-1 relative">
+<div class="aspect-square bg-surface-container rounded-xl overflow-hidden shadow-2xl relative">
+<img alt="Microphone" class="w-full h-full object-cover" data-alt="High-end professional condenser microphone in a dimly lit recording studio with purple accent lights" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCUCGHZXGUUjDQqRVq49xHLi4gUf-g7QV0juvlF3ktpGMaUcIBwd_WTwb-bEkGzFflCfH4RHFXFBwQYNIKatFO0_dmF-RZw1i3PvV0RSdZRuVk4BYE0E9quVU_g3QkVGesvqKnw3HIsoHNnsBmAlvgMFbH7dhFe2BGxxN96kJ3OfkuCtNlltdMx17mUeebGlREJJMLcbJCd-HfDaKU5IgdfdOrXe9nlMnjGFFxD5nCVT8jNALblSSk78qsZZ1CPMklEd-vnzaf9xTo"/>
+<div class="absolute inset-0 bg-primary/10 mix-blend-overlay"></div>
+</div>
+<div class="absolute -top-10 -right-10 w-48 h-48 glass-card rounded-xl p-4 border border-outline-variant/20 shadow-2xl flex flex-col justify-center items-center text-center">
+<span class="text-3xl font-black text-secondary mb-2">98%</span>
+<span class="text-[10px] font-label uppercase tracking-widest text-on-surface-variant">Sync Accuracy</span>
+</div>
+</div>
+<div class="order-1 md:order-2">
+<h2 class="text-4xl md:text-6xl font-headline font-black mb-8 leading-tight">Your Room is <span class="text-secondary italic">Alive.</span></h2>
+<p class="text-on-surface-variant text-xl mb-10 leading-relaxed">Mood Room isn't just a player; it's a living entity that responds to your guests. As the conversation gets louder, the bass deepens. As the lights dim, the tempo slows.</p>
+<ul class="space-y-6">
+<li class="flex items-start gap-4">
+<span class="material-symbols-outlined text-primary mt-1" data-icon="check_circle">check_circle</span>
+<div>
+<span class="font-bold block">Smart Transitions</span>
+<p class="text-sm text-on-surface-variant">Crossfades that actually make sense for the BPM.</p>
+</div>
+</li>
+<li class="flex items-start gap-4">
+<span class="material-symbols-outlined text-primary mt-1" data-icon="check_circle">check_circle</span>
+<div>
+<span class="font-bold block">Guest Interaction</span>
+<p class="text-sm text-on-surface-variant">Anyone with the link can influence the mood.</p>
+</div>
+</li>
+</ul>
+</div>
+</div>
+</section>
+<!-- CTA Section -->
+<section class="py-32 px-6">
+<div class="max-w-5xl mx-auto glass-card rounded-xl p-12 md:p-20 text-center relative overflow-hidden border border-outline-variant/10">
+<div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-secondary to-transparent"></div>
+<h2 class="text-4xl md:text-6xl font-headline font-black mb-8">Ready to change the vibe?</h2>
+<p class="text-on-surface-variant text-lg mb-12 max-w-xl mx-auto">Join 50,000+ hosts who are creating unforgettable experiences with the world's most intelligent group player.</p>
+<button class="px-12 py-6 bg-white text-background font-headline font-extrabold rounded-full hover:scale-105 transition-transform duration-300 shadow-[0_0_30px_rgba(255,255,255,0.2)]">
+                    Get Started Free
+                </button>
+</div>
+</section>
+</main>
+<!-- Footer -->
+<footer class="py-20 bg-surface-container-lowest px-6">
+<div class="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-12 border-t border-outline-variant/10 pt-16">
+<div class="col-span-2 md:col-span-1">
+<span class="text-2xl font-black text-white font-headline mb-6 block">Mood Room</span>
+<p class="text-on-surface-variant text-sm">Elevating every moment through the power of collective sound.</p>
+</div>
+<div>
+<h4 class="font-bold mb-6 text-sm">Product</h4>
+<ul class="space-y-4 text-sm text-on-surface-variant">
+<li><a class="hover:text-primary transition-colors" href="#">Features</a></li>
+<li><a class="hover:text-primary transition-colors" href="#">Integrations</a></li>
+<li><a class="hover:text-primary transition-colors" href="#">Pricing</a></li>
+</ul>
+</div>
+<div>
+<h4 class="font-bold mb-6 text-sm">Resources</h4>
+<ul class="space-y-4 text-sm text-on-surface-variant">
+<li><a class="hover:text-primary transition-colors" href="#">Community</a></li>
+<li><a class="hover:text-primary transition-colors" href="#">Support</a></li>
+<li><a class="hover:text-primary transition-colors" href="#">API</a></li>
+</ul>
+</div>
+<div>
+<h4 class="font-bold mb-6 text-sm">Connect</h4>
+<div class="flex gap-4">
+<div class="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center hover:bg-primary/20 transition-colors cursor-pointer">
+<span class="material-symbols-outlined text-sm" data-icon="share">share</span>
+</div>
+<div class="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center hover:bg-primary/20 transition-colors cursor-pointer">
+<span class="material-symbols-outlined text-sm" data-icon="public">public</span>
+</div>
+</div>
+</div>
+</div>
+<div class="max-w-7xl mx-auto mt-20 text-center text-xs text-on-surface-variant/50">
+            © 2024 Mood Room. All rights reserved. Built for the Neon Greenhouse.
+        </div>
+</footer>
+<!-- BottomNavBar (Mobile Only) -->
+<nav class="md:hidden fixed bottom-6 left-1/2 -translate-x-1/2 w-[92%] max-w-lg z-50 flex justify-around items-center h-20 px-4 bg-[#262627]/60 backdrop-blur-[24px] rounded-full shadow-[0_0_50px_rgba(0,244,254,0.1)]">
+<div class="flex flex-col items-center justify-center text-[#adaaab] hover:text-white transition-colors">
+<span class="material-symbols-outlined text-2xl" data-icon="play_circle">play_circle</span>
+<span class="text-[10px] font-['Manrope'] uppercase tracking-widest mt-1">Player</span>
+</div>
+<div class="flex flex-col items-center justify-center text-[#adaaab] hover:text-white transition-colors">
+<span class="material-symbols-outlined text-2xl" data-icon="queue_music">queue_music</span>
+<span class="text-[10px] font-['Manrope'] uppercase tracking-widest mt-1">Queue</span>
+</div>
+<div class="flex flex-col items-center justify-center text-[#adaaab] hover:text-white transition-colors">
+<span class="material-symbols-outlined text-2xl" data-icon="thumb_up">thumb_up</span>
+<span class="text-[10px] font-['Manrope'] uppercase tracking-widest mt-1">Vote</span>
+</div>
+<div class="flex flex-col items-center justify-center text-[#00f4fe] scale-110">
+<span class="material-symbols-outlined text-2xl" data-icon="auto_awesome">auto_awesome</span>
+<span class="text-[10px] font-['Manrope'] uppercase tracking-widest mt-1">Vibe</span>
+</div>
+</nav>
+</body></html>

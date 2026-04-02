@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Manrope:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "on-tertiary-container": "#400026",
+            "error-container": "#a70138",
+            "secondary-dim": "#00e5ee",
+            "on-primary": "#4f006d",
+            "surface-bright": "#2c2c2d",
+            "error-dim": "#d73357",
+            "on-secondary": "#00575b",
+            "secondary-fixed": "#00f4fe",
+            "inverse-primary": "#9a00d0",
+            "on-primary-fixed": "#000000",
+            "primary-container": "#d878ff",
+            "on-secondary-fixed": "#004346",
+            "surface": "#0e0e0f",
+            "on-primary-container": "#3d0055",
+            "on-error-container": "#ffb2b9",
+            "on-tertiary-fixed": "#37001f",
+            "tertiary-container": "#fa65b0",
+            "outline": "#767576",
+            "tertiary-dim": "#fd68b3",
+            "surface-container-lowest": "#000000",
+            "tertiary-fixed": "#ff8bc0",
+            "on-tertiary": "#570035",
+            "surface-container": "#1a191b",
+            "secondary": "#00f4fe",
+            "on-surface-variant": "#adaaab",
+            "primary-fixed": "#d878ff",
+            "on-secondary-container": "#dffdff",
+            "primary-dim": "#bb00fc",
+            "surface-container-low": "#131314",
+            "primary-fixed-dim": "#d061ff",
+            "on-error": "#490013",
+            "secondary-fixed-dim": "#00e5ee",
+            "surface-container-high": "#201f21",
+            "inverse-surface": "#fcf8f9",
+            "tertiary": "#ff7cba",
+            "primary": "#df8eff",
+            "error": "#ff6e84",
+            "on-surface": "#ffffff",
+            "on-secondary-fixed-variant": "#006266",
+            "on-primary-fixed-variant": "#4b0068",
+            "on-tertiary-fixed-variant": "#730048",
+            "secondary-container": "#00696e",
+            "inverse-on-surface": "#565556",
+            "background": "#0e0e0f",
+            "surface-container-highest": "#262627",
+            "surface-tint": "#df8eff",
+            "on-background": "#ffffff",
+            "surface-dim": "#0e0e0f",
+            "outline-variant": "#484849",
+            "tertiary-fixed-dim": "#ff72b7",
+            "surface-variant": "#262627"
+          },
+          fontFamily: {
+            "headline": ["Plus Jakarta Sans"],
+            "body": ["Manrope"],
+            "label": ["Manrope"]
+          },
+          borderRadius: {"DEFAULT": "1rem", "lg": "2rem", "xl": "3rem", "full": "9999px"},
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+    .glass-card {
+      background: rgba(38, 38, 39, 0.6);
+      backdrop-filter: blur(24px);
+    }
+    .ambient-glow-primary {
+      box-shadow: 0 0 40px rgba(223, 142, 255, 0.08);
+    }
+    .ambient-glow-secondary {
+      box-shadow: 0 0 40px rgba(0, 244, 254, 0.08);
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-body selection:bg-primary/30 min-h-screen">
+<!-- Shared Component: TopAppBar -->
+<header class="fixed top-0 w-full z-50 bg-[#0e0e0f]/80 backdrop-blur-3xl shadow-[0_0_40px_rgba(138,43,226,0.08)]">
+<div class="flex justify-between items-center px-6 py-4 w-full">
+<div class="flex items-center gap-4">
+<span class="text-2xl font-bold tracking-tighter text-white font-headline">Mood Room</span>
+</div>
+<nav class="hidden md:flex items-center gap-8 font-headline text-sm tracking-tight">
+<a class="text-[#df8eff] hover:scale-105 transition-transform duration-200" href="#">Home</a>
+<a class="text-[#adaaab] hover:scale-105 transition-transform duration-200" href="#">My Rooms</a>
+<a class="text-[#adaaab] hover:scale-105 transition-transform duration-200" href="#">Mood Settings</a>
+</nav>
+<div class="flex items-center gap-4">
+<button class="text-[#adaaab] hover:scale-105 transition-transform duration-200">
+<span class="material-symbols-outlined">qr_code_2</span>
+</button>
+<button class="text-[#adaaab] hover:scale-105 transition-transform duration-200">
+<span class="material-symbols-outlined">account_circle</span>
+</button>
+</div>
+</div>
+</header>
+<!-- Hero Decorative Background -->
+<div class="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
+<div class="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-primary/10 blur-[120px] rounded-full"></div>
+<div class="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-secondary/10 blur-[120px] rounded-full"></div>
+</div>
+<main class="pt-32 pb-24 px-6 max-w-7xl mx-auto">
+<!-- Header Section -->
+<div class="mb-16 text-center md:text-left">
+<h1 class="font-headline text-5xl md:text-7xl font-extrabold tracking-tighter mb-4 leading-none">
+        Enter the <span class="text-transparent bg-clip-text bg-gradient-to-r from-primary to-primary-container">Greenhouse.</span>
+</h1>
+<p class="text-on-surface-variant text-lg max-w-xl font-body">
+        Sync your sounds and illuminate your space. Start a new session or join an existing vibe.
+      </p>
+</div>
+<!-- Main Content: Bento Layout -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+<!-- Create Room Section (Glass Card) -->
+<section class="lg:col-span-7 glass-card rounded-xl p-8 md:p-12 ambient-glow-primary border border-white/5 flex flex-col justify-between">
+<div>
+<div class="flex items-center gap-3 mb-8">
+<span class="material-symbols-outlined text-primary scale-125">add_circle</span>
+<h2 class="font-headline text-2xl font-bold tracking-tight">Create a Room</h2>
+</div>
+<div class="space-y-10">
+<!-- Room Name Input -->
+<div class="group">
+<label class="block text-xs font-label uppercase tracking-widest text-on-surface-variant mb-3">Room Name</label>
+<input class="w-full bg-surface-container-highest border-0 border-b-2 border-transparent focus:border-secondary focus:ring-0 text-xl font-headline font-semibold py-4 px-0 transition-all placeholder:text-outline/40" placeholder="The Midnight Lounge" type="text"/>
+</div>
+<!-- Theme Selection -->
+<div>
+<label class="block text-xs font-label uppercase tracking-widest text-on-surface-variant mb-6">Select Mood</label>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+<!-- Chill Theme -->
+<button class="relative overflow-hidden group rounded-lg aspect-video p-4 flex flex-col justify-end text-left border border-white/5 hover:border-primary/50 transition-all">
+<img class="absolute inset-0 w-full h-full object-cover opacity-40 group-hover:scale-110 transition-transform duration-500" data-alt="Dark aesthetic interior with soft purple neon lighting and indoor plants casting long shadows" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAzdN2xs5Tx56X2lPWLCAjsUlMiha2GBLP86CdOSkOxbjGesb2GKSY_qppftvriXhsKwkZwLWom_B3HGal_H-9p1uTZqg4lrzCnlFkDIIwAPQQ5SiSxTb5GlHJEOQ-jeXY95wh93FbalFJzE2SMSioiaWjdD1w5FMegR9Lp2coFrohy18_aznqIuDG9aGxT26mqgXS3Xdj0uxtaggXQOMDd94btWIwe1pvnxueUGRCAgBRQSAJp1OUEBmmgh0MsJJbn9YWtzEAgd_Q"/>
+<div class="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent"></div>
+<div class="relative z-10">
+<span class="material-symbols-outlined text-primary mb-1">nightlight</span>
+<p class="font-headline font-bold text-lg">chill</p>
+</div>
+</button>
+<!-- Hype Theme -->
+<button class="relative overflow-hidden group rounded-lg aspect-video p-4 flex flex-col justify-end text-left border-2 border-primary ring-4 ring-primary/20 transition-all">
+<img class="absolute inset-0 w-full h-full object-cover opacity-40 group-hover:scale-110 transition-transform duration-500" data-alt="Dynamic concert lighting with vibrant magenta and blue laser beams piercing through artificial fog" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDbkbsYUpkPMKcNgyK3YEQcgh0FOEtaBDe1WnNUdoOrg2u9LYUBDbv3wT4Pmp5-fqBD-bsNmPCYQI2xsEOfqpOpqVXnT-OHCYXTO6U7L0PyulTxD4cXrNqOOUxAC3nKwHWOk8AemQlzfyLgEl6QueSiKk63M0wncdR7oIs8yJkkuVTCICobZjo1xDsmy8D3-8vw2Bl_y7p4CyyKjUTHReDgNu-dCiSetKDDmbcKVI7LrwZqUN28A_kXtL-aFXc3ReG9UPuhpD6jSr0"/>
+<div class="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent"></div>
+<div class="relative z-10">
+<span class="material-symbols-outlined text-primary mb-1">bolt</span>
+<p class="font-headline font-bold text-lg">hype</p>
+</div>
+</button>
+<!-- Study Theme -->
+<button class="relative overflow-hidden group rounded-lg aspect-video p-4 flex flex-col justify-end text-left border border-white/5 hover:border-primary/50 transition-all">
+<img class="absolute inset-0 w-full h-full object-cover opacity-40 group-hover:scale-110 transition-transform duration-500" data-alt="Minimalist dark wooden desk with a single desk lamp illuminating an open book and a steaming mug" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBuDQn8qxbZjT62B-UIWIiS--Yt8vqfqZV02ZII-eJCe9zEVfzbrs7tHYxexoHLhPt12RMJ-OKOXTdseYR3VJ2OsqkNqG-cQzvo6EMdh1p4IzRjmGKs96_mdmxzk3FwvrmD9KpbAx5k8jqs_xPYrBZ4x9QQY-nVJF3KHEHsBCc_IcwViAl_CvTGMLsLMTUwCPQq31iRB0XHOW-sYUtgVEwlBJJ_8N_cQJHjn9I-ELUjYK_sqN-Lny71V2TgNbJaswIcZ5GVHwvi5-U"/>
+<div class="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent"></div>
+<div class="relative z-10">
+<span class="material-symbols-outlined text-primary mb-1">auto_stories</span>
+<p class="font-headline font-bold text-lg">study</p>
+</div>
+</button>
+</div>
+</div>
+</div>
+</div>
+<div class="mt-12">
+<button class="w-full bg-gradient-to-r from-primary to-primary-container text-on-primary-container font-headline font-black py-5 rounded-full text-lg hover:scale-[1.02] active:scale-95 transition-all shadow-xl shadow-primary/20 uppercase tracking-widest">
+            Launch Room
+          </button>
+</div>
+</section>
+<!-- Join Room Section (Glass Card) -->
+<section class="lg:col-span-5 glass-card rounded-xl p-8 md:p-12 ambient-glow-secondary border border-white/5 flex flex-col">
+<div class="flex items-center gap-3 mb-8">
+<span class="material-symbols-outlined text-secondary scale-125">sensors</span>
+<h2 class="font-headline text-2xl font-bold tracking-tight">Join a Room</h2>
+</div>
+<div class="flex-grow flex flex-col justify-center">
+<p class="text-on-surface-variant mb-8 font-body leading-relaxed">
+            Scanning for active pulses... Enter the 6-digit access code shared by your host to sync your stream.
+          </p>
+<div class="space-y-8">
+<div class="group">
+<label class="block text-xs font-label uppercase tracking-widest text-on-surface-variant mb-3">Room Code</label>
+<div class="flex gap-3">
+<input class="w-full bg-surface-container-highest border-0 border-b-2 border-transparent focus:border-secondary focus:ring-0 text-3xl font-headline font-black py-4 px-0 transition-all placeholder:text-outline/20 text-center tracking-[1rem]" maxlength="6" placeholder="MD-88X" type="text"/>
+</div>
+</div>
+<button class="w-full bg-surface-container-highest text-secondary border border-secondary/30 font-headline font-bold py-5 rounded-full text-lg hover:bg-secondary/10 hover:scale-[1.02] active:scale-95 transition-all uppercase tracking-widest">
+              Join Pulse
+            </button>
+</div>
+</div>
+<!-- Recent Rooms Subtle List -->
+<div class="mt-12 pt-8 border-t border-white/5">
+<h3 class="text-[10px] font-label uppercase tracking-[0.2em] text-outline mb-4">Recent Sanctuaries</h3>
+<div class="space-y-3">
+<div class="flex items-center justify-between p-3 rounded-lg hover:bg-white/5 transition-colors cursor-pointer group">
+<div class="flex items-center gap-3">
+<div class="w-2 h-2 rounded-full bg-secondary shadow-[0_0_8px_#00f4fe]"></div>
+<span class="text-sm font-medium">Cyberpunk Rain Lounge</span>
+</div>
+<span class="material-symbols-outlined text-outline group-hover:text-secondary transition-colors">arrow_forward_ios</span>
+</div>
+<div class="flex items-center justify-between p-3 rounded-lg hover:bg-white/5 transition-colors cursor-pointer group">
+<div class="flex items-center gap-3">
+<div class="w-2 h-2 rounded-full bg-outline"></div>
+<span class="text-sm font-medium text-on-surface-variant">Lofi Hip Hop Study</span>
+</div>
+<span class="material-symbols-outlined text-outline group-hover:text-secondary transition-colors">arrow_forward_ios</span>
+</div>
+</div>
+</div>
+</section>
+</div>
+</main>
+<!-- Shared Component: BottomNavBar (Visible on Mobile) -->
+<nav class="md:hidden fixed bottom-6 left-1/2 -translate-x-1/2 w-[92%] max-w-lg z-50 bg-[#262627]/60 backdrop-blur-[24px] rounded-full flex justify-around items-center h-20 px-4 shadow-[0_0_50px_rgba(0,244,254,0.1)]">
+<button class="flex flex-col items-center justify-center text-[#adaaab] hover:text-white transition-colors active:scale-90 duration-100">
+<span class="material-symbols-outlined">play_circle</span>
+<span class="text-[10px] font-['Manrope'] uppercase tracking-widest mt-1">Player</span>
+</button>
+<button class="flex flex-col items-center justify-center text-[#adaaab] hover:text-white transition-colors active:scale-90 duration-100">
+<span class="material-symbols-outlined">queue_music</span>
+<span class="text-[10px] font-['Manrope'] uppercase tracking-widest mt-1">Queue</span>
+</button>
+<button class="flex flex-col items-center justify-center text-[#adaaab] hover:text-white transition-colors active:scale-90 duration-100">
+<span class="material-symbols-outlined">thumb_up</span>
+<span class="text-[10px] font-['Manrope'] uppercase tracking-widest mt-1">Vote</span>
+</button>
+<button class="flex flex-col items-center justify-center text-[#00f4fe] scale-110 active:scale-90 transition-transform">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">auto_awesome</span>
+<span class="text-[10px] font-['Manrope'] uppercase tracking-widest mt-1">Vibe</span>
+</button>
+</nav>
+</body></html>

@@ -1,0 +1,1443 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { QRCodeSVG } from "qrcode.react";
+import { SOCKET_EVENTS } from "@moodroom/shared";
+import {
+  addTrackToRoomQueue,
+  addTrackToRoomQueueByLink,
+  addTrackToRoomQueueByQuery,
+  getCurrentTrack,
+  getRoom,
+  getSpotifyToken,
+  leaveRoom,
+  pauseRoom,
+  playNextRoomTrack,
+  playRoom,
+  registerHostDevice,
+  setRoomVolume,
+  submitMood,
+  voteRoomTrack,
+} from "../lib/api";
+import { isAuthenticated, readAuthUser } from "../lib/auth";
+import { resolvePublicAppOrigin } from "../lib/runtime";
+import { clearSession, readSession } from "../lib/session";
+import { closeSocket, getSocket } from "../lib/socket";
+
+export default function MusicRoomPage() {
+  const { roomId } = useParams();
+  const navigate = useNavigate();
+  const authUser = readAuthUser();
+  const session = readSession();
+  const [room, setRoom] = useState(null);
+  const [error, setError] = useState("");
+  const [track, setTrack] = useState(null);
+  const [trackError, setTrackError] = useState("");
+  const [sdkError, setSdkError] = useState("");
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [isSpotifyPlaying, setIsSpotifyPlaying] = useState(false);
+  const [isBootingPlayer, setIsBootingPlayer] = useState(false);
+  const [isSyncingPlayback, setIsSyncingPlayback] = useState(false);
+  const [isAdvancingTrack, setIsAdvancingTrack] = useState(false);
+  const [isAddingQueueTrack, setIsAddingQueueTrack] = useState(false);
+  const [isHostPlaybackArmed, setIsHostPlaybackArmed] = useState(false);
+  const [showSharePanel, setShowSharePanel] = useState(false);
+  const [moodText, setMoodText] = useState("");
+  const [isSubmittingMood, setIsSubmittingMood] = useState(false);
+  const [lastMoodSource, setLastMoodSource] = useState("");
+  const [queueSearchQuery, setQueueSearchQuery] = useState("");
+  const [queueSpotifyLink, setQueueSpotifyLink] = useState("");
+  const [volume, setVolume] = useState(70);
+  const [pendingVolume, setPendingVolume] = useState(70);
+  const [currentPositionMs, setCurrentPositionMs] = useState(0);
+  const [previewDurationMs, setPreviewDurationMs] = useState(0);
+  const audioRef = useRef(null);
+  const spotifyPlayerRef = useRef(null);
+  const spotifyDeviceIdRef = useRef("");
+  const spotifyTokenRef = useRef("");
+  const nextTrackLockRef = useRef(false);
+  const volumeCommitTimeoutRef = useRef(null);
+  const queueActionCooldownRef = useRef({
+    mood: 0,
+    auto: 0,
+  });
+
+  const QUEUE_ACTION_COOLDOWN_MS = 1300;
+
+  const currentTrackDurationMs = Number(room?.playback?.durationMs) || 0;
+  const effectiveDurationMs = isPlaying && previewDurationMs
+    ? previewDurationMs
+    : currentTrackDurationMs;
+
+  function formatTime(ms) {
+    const safe = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+    const minutes = Math.floor(safe / 60);
+    const seconds = safe % 60;
+    return `${String(minutes)}:${String(seconds).padStart(2, "0")}`;
+  }
+
+  useEffect(() => {
+    if (!isAuthenticated()) {
+      navigate("/", { replace: true });
+    }
+  }, [navigate]);
+
+  useEffect(() => {
+    return () => {
+      if (volumeCommitTimeoutRef.current) {
+        clearTimeout(volumeCommitTimeoutRef.current);
+      }
+
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+
+      if (spotifyPlayerRef.current) {
+        spotifyPlayerRef.current.disconnect();
+      }
+    };
+  }, []);
+
+  const isHostUser = Boolean(room?.hostUserId && authUser?.id === room.hostUserId);
+
+  const armHostPlayback = async () => {
+    if (!isHostUser || !spotifyPlayerRef.current?.activateElement) {
+      return false;
+    }
+
+    try {
+      await spotifyPlayerRef.current.activateElement();
+      setIsHostPlaybackArmed(true);
+
+      if (spotifyDeviceIdRef.current) {
+        await registerHostDevice(roomId, spotifyDeviceIdRef.current).catch(() => {});
+      }
+
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+
+    if (!isHostUser) {
+      setIsBootingPlayer(false);
+      return () => {
+        active = false;
+      };
+    }
+
+    async function loadSpotifySdkScript() {
+      if (window.Spotify) {
+        return;
+      }
+
+      await new Promise((resolve, reject) => {
+        const existingScript = document.getElementById("spotify-web-playback-sdk");
+        if (existingScript) {
+          existingScript.addEventListener("load", resolve, { once: true });
+          existingScript.addEventListener("error", reject, { once: true });
+          return;
+        }
+
+        const script = document.createElement("script");
+        script.id = "spotify-web-playback-sdk";
+        script.src = "https://sdk.scdn.co/spotify-player.js";
+        script.async = true;
+        script.onload = resolve;
+        script.onerror = reject;
+        document.body.appendChild(script);
+      });
+
+      await new Promise((resolve) => {
+        if (window.Spotify) {
+          resolve();
+          return;
+        }
+
+        window.onSpotifyWebPlaybackSDKReady = () => resolve();
+      });
+    }
+
+    async function bootPlayer() {
+      setIsBootingPlayer(true);
+      setSdkError("");
+
+      try {
+        const tokenResponse = await getSpotifyToken();
+        spotifyTokenRef.current = tokenResponse.accessToken;
+
+        if (tokenResponse.spotifyProduct !== "premium") {
+          setSdkError("Spotify Premium is required only for the host playback device.");
+          setIsBootingPlayer(false);
+          return;
+        }
+
+        await loadSpotifySdkScript();
+        if (!active || !window.Spotify) {
+          return;
+        }
+
+        const player = new window.Spotify.Player({
+          name: "Mood Room Player",
+          getOAuthToken: async (callback) => {
+            try {
+              const fresh = await getSpotifyToken();
+              spotifyTokenRef.current = fresh.accessToken;
+            } catch {
+              // Use previous token if refresh endpoint fails.
+            }
+
+            callback(spotifyTokenRef.current);
+          },
+          volume: 0.8,
+        });
+
+        player.addListener("ready", ({ device_id }) => {
+          spotifyDeviceIdRef.current = device_id;
+          setSdkError("");
+          setIsHostPlaybackArmed(false);
+
+          registerHostDevice(roomId, device_id).catch(() => {
+            // Non-host participants can still control room state; host device registration may be forbidden.
+          });
+        });
+
+        player.addListener("authentication_error", ({ message }) => {
+          setSdkError(`Spotify auth error: ${message}`);
+        });
+
+        player.addListener("account_error", ({ message }) => {
+          setSdkError(`Spotify account error: ${message}`);
+        });
+
+        player.addListener("playback_error", ({ message }) => {
+          setSdkError(`Playback error: ${message}`);
+        });
+
+        await player.connect();
+        spotifyPlayerRef.current = player;
+      } catch {
+        setSdkError("Unable to initialize Spotify player.");
+      } finally {
+        if (active) {
+          setIsBootingPlayer(false);
+        }
+      }
+    }
+
+    bootPlayer();
+
+    return () => {
+      active = false;
+    };
+  }, [isHostUser, roomId]);
+
+  useEffect(() => {
+    if (!isHostUser) {
+      setIsHostPlaybackArmed(false);
+      return undefined;
+    }
+
+    const handleGesture = () => {
+      armHostPlayback().catch(() => {});
+    };
+
+    window.addEventListener("pointerdown", handleGesture, { passive: true });
+    window.addEventListener("keydown", handleGesture);
+
+    return () => {
+      window.removeEventListener("pointerdown", handleGesture);
+      window.removeEventListener("keydown", handleGesture);
+    };
+  }, [isHostUser, roomId]);
+
+  useEffect(() => {
+    if (!room?.playback?.currentTrack) {
+      return;
+    }
+
+    setTrack(room.playback.currentTrack);
+  }, [room?.playback?.currentTrack]);
+
+  useEffect(() => {
+    let isMounted = true;
+    const socket = getSocket();
+
+    const handleRoomState = (payload) => {
+      if (!isMounted || payload?.room?.id !== roomId) {
+        return;
+      }
+
+      setRoom(payload.room);
+      setError("");
+      setIsSpotifyPlaying(Boolean(payload.room?.playback?.isPlaying));
+      setVolume(payload.room?.playback?.volume ?? 70);
+      setPendingVolume(payload.room?.playback?.volume ?? 70);
+      setCurrentPositionMs(payload.room?.playback?.positionMs ?? 0);
+    };
+
+    socket.on(SOCKET_EVENTS.ROOM_STATE, handleRoomState);
+    socket.emit(SOCKET_EVENTS.ROOM_JOIN, {
+      roomId,
+      userName: session?.userName || "guest",
+    });
+
+    async function loadRoom() {
+      try {
+        const response = await getRoom(roomId);
+        if (isMounted) {
+          setRoom(response.room);
+          setIsSpotifyPlaying(Boolean(response.room?.playback?.isPlaying));
+          setVolume(response.room?.playback?.volume ?? 70);
+          setPendingVolume(response.room?.playback?.volume ?? 70);
+          setCurrentPositionMs(response.room?.playback?.positionMs ?? 0);
+        }
+      } catch (err) {
+        if (isMounted) {
+          if (err?.response?.status === 404) {
+            clearSession();
+            navigate("/join-create", { replace: true });
+            return;
+          }
+
+          setError(err?.response?.data?.message || "Could not load room");
+        }
+      }
+    }
+
+    loadRoom();
+    return () => {
+      isMounted = false;
+      socket.emit(SOCKET_EVENTS.ROOM_LEAVE, {
+        roomId,
+        userName: session?.userName || "guest",
+      });
+      socket.off(SOCKET_EVENTS.ROOM_STATE, handleRoomState);
+
+      if (session?.userName) {
+        leaveRoom(roomId, { userName: session.userName }).catch(() => {});
+      }
+
+      closeSocket();
+    };
+  }, [roomId, session?.userName]);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadTrack() {
+      if (!room || (room.queue || []).length > 0) {
+        return;
+      }
+
+      try {
+        const response = await getCurrentTrack(roomId);
+        if (!isMounted) {
+          return;
+        }
+
+        setTrack(response.track);
+        if (response.room) {
+          setRoom(response.room);
+          setIsSpotifyPlaying(Boolean(response.room?.playback?.isPlaying));
+          setVolume(response.room?.playback?.volume ?? 70);
+          setPendingVolume(response.room?.playback?.volume ?? 70);
+          setCurrentPositionMs(response.room?.playback?.positionMs ?? 0);
+        }
+        setTrackError(
+          response.hasPreview
+            ? ""
+            : "This track has no preview audio. Open in Spotify for full playback.",
+        );
+
+        if (!response?.track?.uri) {
+          const queued = await addTrackToRoomQueue(roomId);
+          if (!isMounted) {
+            return;
+          }
+
+          if (queued?.room) {
+            setRoom(queued.room);
+          }
+
+          if (queued?.track) {
+            setTrack(queued.track);
+          }
+        }
+      } catch (err) {
+        if (!isMounted) {
+          return;
+        }
+
+        setTrackError(
+          err?.response?.data?.message || "Could not load room soundtrack.",
+        );
+      }
+    }
+
+    loadTrack();
+    return () => {
+      isMounted = false;
+    };
+  }, [roomId, room?.id, room?.vibe?.dominantMood, room?.queue?.length]);
+
+  const roomVibe = room?.vibe || { dominantMood: "chill", energy: 50 };
+  const roomPlayback = room?.playback || {};
+  const participants = Array.isArray(room?.participants) ? room.participants : [];
+  const moodsByUser = room?.moodsByUser || {};
+  const queue = room?.queue || [];
+  const activeTrackId = roomPlayback?.currentTrack?.id || track?.id || "";
+  const joinUrl = `${resolvePublicAppOrigin()}/join-create?code=${encodeURIComponent(room?.code || "")}`;
+
+  useEffect(() => {
+    setCurrentPositionMs(roomPlayback?.positionMs || 0);
+  }, [roomPlayback?.positionMs, roomPlayback?.currentTrackId]);
+
+  useEffect(() => {
+    if (!roomPlayback?.isPlaying) {
+      return undefined;
+    }
+
+    const interval = setInterval(() => {
+      setCurrentPositionMs((previous) => {
+        const next = previous + 500;
+        if (!currentTrackDurationMs) {
+          return next;
+        }
+
+        return Math.min(next, currentTrackDurationMs);
+      });
+    }, 500);
+
+    return () => clearInterval(interval);
+  }, [roomPlayback?.isPlaying, currentTrackDurationMs]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) {
+      return undefined;
+    }
+
+    const syncTime = () => {
+      if (!isPlaying) {
+        return;
+      }
+
+      setCurrentPositionMs(Math.round((audio.currentTime || 0) * 1000));
+    };
+
+    const syncMeta = () => {
+      const durationSeconds = Number(audio.duration) || 0;
+      setPreviewDurationMs(Math.round(durationSeconds * 1000));
+    };
+
+    audio.addEventListener("timeupdate", syncTime);
+    audio.addEventListener("loadedmetadata", syncMeta);
+
+    return () => {
+      audio.removeEventListener("timeupdate", syncTime);
+      audio.removeEventListener("loadedmetadata", syncMeta);
+    };
+  }, [isPlaying]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio || !track?.previewUrl) {
+      return undefined;
+    }
+
+    let cancelled = false;
+
+    const targetPositionSeconds = Math.max(0, Number(roomPlayback?.positionMs || 0) / 1000);
+    if (Math.abs((audio.currentTime || 0) - targetPositionSeconds) > 1.5) {
+      audio.currentTime = targetPositionSeconds;
+    }
+
+    async function syncPreviewWithRoomState() {
+      if (!roomPlayback?.isPlaying) {
+        if (!audio.paused) {
+          audio.pause();
+        }
+        if (!cancelled) {
+          setIsPlaying(false);
+        }
+        return;
+      }
+
+      if (!audio.paused) {
+        if (!cancelled) {
+          setIsPlaying(true);
+        }
+        return;
+      }
+
+      try {
+        await audio.play();
+        if (!cancelled) {
+          setIsPlaying(true);
+        }
+      } catch {
+        if (!cancelled && isHostUser) {
+          setSdkError((previous) => previous || "Tap once on the host page to enable in-site audio playback.");
+        }
+      }
+    }
+
+    syncPreviewWithRoomState();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    isHostUser,
+    roomPlayback?.isPlaying,
+    roomPlayback?.positionMs,
+    track?.id,
+    track?.previewUrl,
+  ]);
+
+  useEffect(() => {
+    if (!roomPlayback?.isPlaying || !currentTrackDurationMs) {
+      nextTrackLockRef.current = false;
+      return;
+    }
+
+    if (currentPositionMs < currentTrackDurationMs - 800) {
+      nextTrackLockRef.current = false;
+      return;
+    }
+
+    if (nextTrackLockRef.current) {
+      return;
+    }
+
+    nextTrackLockRef.current = true;
+    playNextRoomTrack(roomId).catch(() => {
+      nextTrackLockRef.current = false;
+    });
+  }, [roomPlayback?.isPlaying, currentPositionMs, currentTrackDurationMs, roomId]);
+
+  if (error) {
+    return (
+      <main className="bg-background text-on-surface min-h-screen flex items-center justify-center px-6">
+        <section className="bg-surface-container rounded-xl p-10 max-w-lg w-full text-center border border-outline-variant/20">
+          <h2 className="font-headline text-3xl font-black mb-4">Music Room</h2>
+          <p className="text-error font-bold mb-8">{error}</p>
+          <Link className="inline-block px-8 py-3 rounded-full border border-secondary/40 text-secondary font-bold uppercase tracking-widest text-sm hover:bg-secondary/10" to="/join-create">
+            Back to Rooms
+          </Link>
+        </section>
+      </main>
+    );
+  }
+
+  if (!room) {
+    return (
+      <main className="bg-background text-on-surface min-h-screen flex items-center justify-center px-6">
+        <section className="bg-surface-container rounded-xl p-10 max-w-lg w-full text-center border border-outline-variant/20">
+          <h2 className="font-headline text-3xl font-black mb-4">Loading Room...</h2>
+          <p className="text-on-surface-variant">Synchronizing live room state.</p>
+        </section>
+      </main>
+    );
+  }
+
+  const submitVote = async (trackId, direction) => {
+    if (!trackId) {
+      return;
+    }
+
+    try {
+      await voteRoomTrack(roomId, {
+        trackId,
+        vote: direction === "up" ? "dope" : "drop",
+      });
+      setSdkError("");
+    } catch (err) {
+      setSdkError(err?.response?.data?.message || "Could not submit vote.");
+    }
+  };
+
+  const getSpotifyPlaybackReason = (spotifyResponse) => {
+    const combinedReason = `${String(spotifyResponse?.reason || "")} ${String(spotifyResponse?.detail || "")}`.toLowerCase();
+
+    return {
+      noActiveDevice:
+        combinedReason.includes("no-available-device") ||
+        combinedReason.includes("no-active-device") ||
+        combinedReason.includes("no-target-device") ||
+        combinedReason.includes("host-device-missing") ||
+        combinedReason.includes("no active device") ||
+        combinedReason.includes("no_active_device") ||
+        combinedReason.includes("device not found"),
+      premiumRequired:
+        combinedReason.includes("premium required") ||
+        combinedReason.includes("premium_required") ||
+        combinedReason.includes("premium-required"),
+      trackUnplayable:
+        combinedReason.includes("track-unplayable") ||
+        combinedReason.includes("not playable") ||
+        combinedReason.includes("restriction violated") ||
+        combinedReason.includes("unavailable"),
+      authExpired:
+        combinedReason.includes("spotify-auth-expired") ||
+        combinedReason.includes("host-token-missing") ||
+        combinedReason.includes("missing-playback-input") ||
+        combinedReason.includes("token expired") ||
+        combinedReason.includes("invalid access token") ||
+        combinedReason.includes("auth-unavailable"),
+      trackMissing:
+        combinedReason.includes("no-playable-track") ||
+        combinedReason.includes("track-missing") ||
+        combinedReason.includes("missing-playback-input") ||
+        combinedReason.includes("no playable track"),
+      rateLimited:
+        combinedReason.includes("spotify-rate-limited") ||
+        combinedReason.includes("rate limit"),
+    };
+  };
+
+  const getQueueAddErrorMessage = (err, { strategy = "auto" } = {}) => {
+    const data = err?.response?.data || {};
+    const reason = String(data?.reason || "").toLowerCase();
+
+    if (
+      reason === "spotify-auth-expired" ||
+      reason === "host-token-missing" ||
+      reason === "refresh-exhausted"
+    ) {
+      return "Host Spotify session expired. Ask the host to reconnect Spotify and try again.";
+    }
+
+    if (reason === "queue-no-playable-candidate" || reason === "no-playable-track") {
+      return strategy === "mood"
+        ? "Could not add a mood-based track because no playable Spotify candidates were found right now."
+        : "Auto DJ could not find playable Spotify candidates right now. Try search or link add.";
+    }
+
+    if (reason === "queue-no-unique-track") {
+      return strategy === "mood"
+        ? "Could not add a mood-based track because recent songs are already used. Try a mood update or search add."
+        : "Auto DJ skipped all candidates to avoid repeats. Try a mood update or search add.";
+    }
+
+    return data?.message || (strategy === "mood"
+      ? "Could not add a mood-based track."
+      : "Could not add a track to queue.");
+  };
+
+  const beginQueueAction = (kind) => {
+    const now = Date.now();
+    const until = Number(queueActionCooldownRef.current?.[kind] || 0);
+    if (until > now) {
+      const secondsLeft = Math.max(1, Math.ceil((until - now) / 1000));
+      setSdkError(`Please wait ${secondsLeft}s before trying again.`);
+      return false;
+    }
+
+    queueActionCooldownRef.current[kind] = now + QUEUE_ACTION_COOLDOWN_MS;
+    return true;
+  };
+
+  const hostNeedsLocalPlayerActivation = () => {
+    if (!isHostUser || typeof window === "undefined") {
+      return false;
+    }
+
+    const host = String(window.location.hostname || "").toLowerCase();
+    return host !== "localhost" && host !== "127.0.0.1" && host !== "::1";
+  };
+
+  const addQueueTrack = async () => {
+    if (!beginQueueAction("auto")) {
+      return;
+    }
+
+    try {
+      setIsAddingQueueTrack(true);
+      const response = await addTrackToRoomQueue(roomId, "auto", 5);
+      if (response.room) {
+        setRoom(response.room);
+      }
+      if (response.track) {
+        setTrack(response.track);
+      }
+      setTrackError("");
+      if (response?.partial || Number(response?.addedCount || 0) < Number(response?.requestedCount || 0)) {
+        setSdkError(`Auto DJ added ${response?.addedCount || 0} of ${response?.requestedCount || 5} tracks.`);
+      } else {
+        setSdkError("");
+      }
+    } catch (err) {
+      setSdkError(getQueueAddErrorMessage(err, { strategy: "auto" }));
+    } finally {
+      setIsAddingQueueTrack(false);
+    }
+  };
+
+  const addQueueTrackByMood = async () => {
+    if (!beginQueueAction("mood")) {
+      return;
+    }
+
+    try {
+      setIsAddingQueueTrack(true);
+      const response = await addTrackToRoomQueue(roomId, "mood", 1);
+      if (response.room) {
+        setRoom(response.room);
+      }
+      if (response.track) {
+        setTrack(response.track);
+      }
+      setTrackError("");
+      setSdkError("");
+    } catch (err) {
+      setSdkError(getQueueAddErrorMessage(err, { strategy: "mood" }));
+    } finally {
+      setIsAddingQueueTrack(false);
+    }
+  };
+
+  const addQueueTrackFromSearch = async () => {
+    if (!queueSearchQuery.trim()) {
+      setSdkError("Enter a song or artist to add.");
+      return;
+    }
+
+    try {
+      setIsAddingQueueTrack(true);
+      const response = await addTrackToRoomQueueByQuery(roomId, queueSearchQuery.trim());
+      if (response.room) {
+        setRoom(response.room);
+      }
+      if (response.track) {
+        setTrack(response.track);
+      }
+      setQueueSearchQuery("");
+      setSdkError("");
+    } catch (err) {
+      setSdkError(err?.response?.data?.message || "Could not add track from search.");
+    } finally {
+      setIsAddingQueueTrack(false);
+    }
+  };
+
+  const addQueueTrackFromLink = async () => {
+    if (!queueSpotifyLink.trim()) {
+      setSdkError("Paste a Spotify track link or URI.");
+      return;
+    }
+
+    try {
+      setIsAddingQueueTrack(true);
+      const response = await addTrackToRoomQueueByLink(roomId, queueSpotifyLink.trim());
+      if (response.room) {
+        setRoom(response.room);
+      }
+      if (response.track) {
+        setTrack(response.track);
+      }
+      setQueueSpotifyLink("");
+      setSdkError("");
+    } catch (err) {
+      setSdkError(err?.response?.data?.message || "Could not add track from link.");
+    } finally {
+      setIsAddingQueueTrack(false);
+    }
+  };
+
+  const submitMoodUpdate = async (mood) => {
+    try {
+      setIsSubmittingMood(true);
+      const payload = mood
+        ? { mood }
+        : { text: moodText.trim() };
+
+      const response = await submitMood(roomId, payload);
+      if (response?.room) {
+        setRoom(response.room);
+      }
+
+      if (!mood) {
+        setMoodText("");
+      }
+
+      setLastMoodSource(response?.mood?.source || "");
+      setSdkError("");
+    } catch (err) {
+      setSdkError(err?.response?.data?.message || "Could not update mood.");
+    } finally {
+      setIsSubmittingMood(false);
+    }
+  };
+
+  const ensureTrackReady = async () => {
+    const existingTrackId = roomPlayback?.currentTrack?.id || track?.id;
+    if (existingTrackId) {
+      return existingTrackId;
+    }
+
+    try {
+      const queued = await addTrackToRoomQueue(roomId);
+      if (queued?.room) {
+        setRoom(queued.room);
+      }
+
+      if (queued?.track) {
+        setTrack(queued.track);
+      }
+
+      return queued?.room?.playback?.currentTrack?.id || queued?.track?.id || "";
+    } catch {
+      return "";
+    }
+  };
+
+  const togglePreviewPlayback = async () => {
+    if (!track?.previewUrl || !audioRef.current) {
+      return;
+    }
+
+    if (audioRef.current.paused) {
+      await audioRef.current.play();
+      setIsPlaying(true);
+      setIsSpotifyPlaying(false);
+    } else {
+      audioRef.current.pause();
+      setIsPlaying(false);
+    }
+  };
+
+  const startPreviewFallback = async () => {
+    let previewTrack = track;
+
+    if (!previewTrack?.previewUrl) {
+      const queuedPreviewTrack = (room?.queue || []).find((queuedTrack) => queuedTrack?.previewUrl);
+      if (queuedPreviewTrack) {
+        setTrack(queuedPreviewTrack);
+        previewTrack = queuedPreviewTrack;
+      }
+    }
+
+    if (!previewTrack?.previewUrl) {
+      for (let attempt = 0; attempt < 3 && !previewTrack?.previewUrl; attempt += 1) {
+        try {
+          const response = await addTrackToRoomQueue(roomId, "mood", 1);
+          if (response?.room) {
+            setRoom(response.room);
+          }
+          if (response?.track) {
+            setTrack(response.track);
+            previewTrack = response.track;
+          }
+          if (!previewTrack?.previewUrl && response?.room?.queue?.length) {
+            const queuedPreviewTrack = response.room.queue.find((queuedTrack) => queuedTrack?.previewUrl);
+            if (queuedPreviewTrack) {
+              setTrack(queuedPreviewTrack);
+              previewTrack = queuedPreviewTrack;
+            }
+          }
+        } catch {
+          break;
+        }
+      }
+    }
+
+    if (!previewTrack?.previewUrl || !audioRef.current) {
+      return false;
+    }
+
+    // Give React one frame to bind the updated audio src when track changed.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    await audioRef.current.play();
+    setIsPlaying(true);
+    setIsSpotifyPlaying(false);
+    setCurrentPositionMs(0);
+    return true;
+  };
+
+  const playInsideMoodRoom = async () => {
+    const currentTrackId = await ensureTrackReady();
+    if (!currentTrackId) {
+      setSdkError("No track available to play yet. Add to queue and try again.");
+      return;
+    }
+
+    try {
+      setIsSyncingPlayback(true);
+      await armHostPlayback();
+      if (spotifyDeviceIdRef.current) {
+        await registerHostDevice(roomId, spotifyDeviceIdRef.current);
+      }
+      const response = await playRoom(
+        roomId,
+        currentTrackId,
+        spotifyDeviceIdRef.current || undefined,
+      );
+
+      if (!response?.spotify?.ok) {
+        const reason = getSpotifyPlaybackReason(response?.spotify);
+
+        if (await startPreviewFallback()) {
+          setSdkError(
+            "Playing directly in-site using preview audio.",
+          );
+        } else if (reason.noActiveDevice) {
+          setSdkError("No active Spotify device was found and this track has no preview clip. Use + or Auto DJ to add preview-ready mood songs for direct in-site playback.");
+        } else if (reason.premiumRequired) {
+          setSdkError("Full Spotify playback requires Spotify Premium on the host account.");
+        } else if (reason.authExpired) {
+          setSdkError("Host Spotify session expired or unavailable. Reconnect Spotify on host and try again.");
+        } else if (reason.trackMissing) {
+          setSdkError("No playable Spotify track is currently available. Try adding a different track.");
+        } else if (reason.rateLimited) {
+          setSdkError("Spotify is rate-limiting requests right now. Wait a few seconds and try again.");
+        } else if (reason.trackUnplayable) {
+          setSdkError("This track is not playable on Spotify right now. Trying another track or preview fallback is recommended.");
+        } else {
+          const detail = String(response?.spotify?.detail || "").slice(0, 180);
+          setSdkError(detail ? `Spotify playback failed: ${detail}` : "Spotify playback could not start for this track.");
+        }
+
+        setIsSpotifyPlaying(false);
+        return;
+      }
+
+      setIsSpotifyPlaying(true);
+      setIsPlaying(false);
+      if (isHostUser) {
+        setIsHostPlaybackArmed(true);
+      }
+      if (audioRef.current && !audioRef.current.paused) {
+        audioRef.current.pause();
+      }
+      setSdkError("");
+    } catch (err) {
+      setSdkError(
+        err?.response?.data?.message || "Could not start full Spotify playback in-app.",
+      );
+    } finally {
+      setIsSyncingPlayback(false);
+    }
+  };
+
+  const pauseInsideMoodRoom = async () => {
+    try {
+      setIsSyncingPlayback(true);
+      await pauseRoom(roomId);
+      setIsSpotifyPlaying(false);
+      if (audioRef.current && !audioRef.current.paused) {
+        audioRef.current.pause();
+      }
+      setIsPlaying(false);
+      setSdkError("");
+    } catch (err) {
+      setSdkError(err?.response?.data?.message || "Could not pause playback.");
+    } finally {
+      setIsSyncingPlayback(false);
+    }
+  };
+
+  const changeRoomVolume = (nextVolume) => {
+    setPendingVolume(nextVolume);
+
+    if (audioRef.current) {
+      audioRef.current.volume = Math.max(0, Math.min(1, Number(nextVolume) / 100));
+    }
+
+    if (volumeCommitTimeoutRef.current) {
+      clearTimeout(volumeCommitTimeoutRef.current);
+    }
+
+    volumeCommitTimeoutRef.current = setTimeout(() => {
+      setRoomVolume(roomId, Number(nextVolume)).catch(() => {
+        setSdkError("Could not update volume.");
+      });
+    }, 180);
+  };
+
+  const copyRoomCode = async () => {
+    if (!room?.code) {
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(room.code);
+      setSdkError("Room code copied.");
+    } catch {
+      setSdkError("Could not copy room code.");
+    }
+  };
+
+  const playNextTrack = async () => {
+    try {
+      setIsAdvancingTrack(true);
+      const response = await playNextRoomTrack(roomId);
+
+      if (response?.spotify?.ok === false) {
+        const reason = getSpotifyPlaybackReason(response?.spotify);
+        if (reason.premiumRequired) {
+          setSdkError("Full Spotify playback requires Spotify Premium on the host account.");
+        } else if (reason.noActiveDevice) {
+          if (await startPreviewFallback()) {
+            setSdkError("Next track is now playing directly in-site using preview audio.");
+          } else {
+            setSdkError("No active Spotify device and this next track has no preview clip. Add more mood tracks with + or Auto DJ.");
+          }
+        } else {
+          setSdkError("Track advanced, but Spotify playback could not start automatically.");
+        }
+        return;
+      }
+
+      setSdkError("");
+    } catch (err) {
+      setSdkError(err?.response?.data?.message || "Could not advance to next track.");
+    } finally {
+      setIsAdvancingTrack(false);
+    }
+  };
+
+  const commitRoomVolume = async () => {
+    setVolume(pendingVolume);
+
+    try {
+      await setRoomVolume(roomId, Number(pendingVolume));
+      setSdkError("");
+    } catch (err) {
+      setSdkError(err?.response?.data?.message || "Could not update volume.");
+    }
+  };
+
+  return (
+    <div className="app-shell music-room-page font-body text-on-surface min-h-screen bg-[radial-gradient(circle_at_50%_0%,rgba(223,142,255,0.08)_0%,rgba(14,14,15,1)_70%)]">
+      <header className="fixed top-0 w-full z-50 bg-[#0e0e0f]/80 backdrop-blur-3xl shadow-[0_0_40px_rgba(138,43,226,0.08)]">
+        <div className="flex justify-between items-center px-6 py-4 w-full">
+          <div className="flex items-center gap-4">
+            <span className="text-2xl font-bold tracking-tighter text-white font-headline">Mood Room</span>
+            <div className="hidden md:flex items-center gap-6 ml-8">
+              <a className="text-[#df8eff] text-sm tracking-tight" href="#">Home</a>
+              <a className="text-[#adaaab] text-sm tracking-tight" href="#">My Rooms</a>
+              <a className="text-[#adaaab] text-sm tracking-tight" href="#">Mood Settings</a>
+            </div>
+          </div>
+          <div className="flex items-center gap-4">
+            <button className="text-[#adaaab]" type="button" onClick={() => setShowSharePanel((value) => !value)}>
+              <span className="material-symbols-outlined">qr_code_2</span>
+            </button>
+            <button className="text-[#adaaab]" type="button">
+              <span className="material-symbols-outlined">account_circle</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <aside className="hidden xl:flex fixed left-0 top-0 h-full z-[60] flex-col p-6 bg-[#131314] w-72 rounded-r-[3rem] shadow-2xl shadow-black transition-all duration-300">
+        <div className="flex flex-col gap-2 mt-20">
+          <div className="flex items-center gap-4 p-4 mb-6">
+            <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-primary flex items-center justify-center bg-surface-container-highest font-black">
+              {(session?.userName || "G").slice(0, 1).toUpperCase()}
+            </div>
+            <div>
+              <div className="text-white font-black font-headline text-lg">{room.name}</div>
+              <div className="text-on-surface-variant text-xs">Live Session</div>
+            </div>
+          </div>
+          <nav className="flex flex-col gap-2">
+            <Link className="flex items-center gap-4 px-6 py-4 text-[#df8eff] font-bold bg-[#262627] rounded-full transition-all" to="/">
+              <span className="material-symbols-outlined">home</span>
+              <span>Home</span>
+            </Link>
+            <Link className="flex items-center gap-4 px-6 py-4 text-[#adaaab] hover:text-white hover:bg-[#262627]/50 rounded-full transition-all" to="/join-create">
+              <span className="material-symbols-outlined">library_music</span>
+              <span>My Rooms</span>
+            </Link>
+            <button className="flex items-center gap-4 px-6 py-4 text-[#adaaab] hover:text-white hover:bg-[#262627]/50 rounded-full transition-all text-left" type="button" onClick={() => document.getElementById("room-mood-panel")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+              <span className="material-symbols-outlined">tune</span>
+              <span>Mood Settings</span>
+            </button>
+          </nav>
+        </div>
+      </aside>
+
+      <main className="music-room-main pt-24 pb-32 px-4 md:px-8 xl:ml-80 max-w-7xl mx-auto">
+        {showSharePanel ? (
+          <section className="music-room-share-panel mb-6">
+            <div className="bg-surface-container rounded-xl p-6 border border-outline-variant/20 flex flex-col md:flex-row items-center gap-6">
+              <div className="bg-white p-3 rounded-lg">
+                <QRCodeSVG value={joinUrl} size={156} includeMargin />
+              </div>
+              <div className="flex-1">
+                <p className="text-sm text-on-surface-variant mb-2">Scan to join on mobile</p>
+                <p className="text-xl font-headline font-black tracking-[0.2em] text-secondary mb-2">{room.code}</p>
+                <p className="text-xs text-on-surface-variant break-all mb-3">{joinUrl}</p>
+                <div className="flex flex-wrap gap-3">
+                  <button type="button" className="px-4 py-2 rounded-full border border-secondary/40 text-secondary text-xs font-bold uppercase tracking-widest hover:bg-secondary/10" onClick={copyRoomCode}>Copy Code</button>
+                  <button type="button" className="px-4 py-2 rounded-full border border-secondary/40 text-secondary text-xs font-bold uppercase tracking-widest hover:bg-secondary/10" onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(joinUrl);
+                      setSdkError("Join link copied.");
+                    } catch {
+                      setSdkError("Could not copy join link.");
+                    }
+                  }}>Copy Link</button>
+                </div>
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        <section className="mb-12">
+          <div className="bg-surface-container-low rounded-xl p-8 flex flex-col items-center justify-center text-center relative overflow-hidden">
+            <div className="absolute inset-0 opacity-20 bg-gradient-to-r from-primary via-secondary to-tertiary blur-3xl -z-10"></div>
+            <div className="flex flex-col items-center gap-2">
+              <span className="text-on-surface-variant uppercase tracking-[0.2em] text-xs font-bold">Current Vibe</span>
+              <h1 className="font-headline font-extrabold text-5xl md:text-7xl text-white drop-shadow-lg uppercase">
+                Mostly {roomVibe.dominantMood}
+              </h1>
+              <p className="text-on-surface-variant">Energy: {roomVibe.energy}%</p>
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                <span className="px-4 py-2 rounded-full bg-surface-container-high text-xs font-bold tracking-widest text-secondary uppercase">
+                  Room {room.code}
+                </span>
+                <button
+                  className="px-4 py-2 rounded-full border border-secondary/40 text-xs font-bold tracking-widest text-secondary uppercase hover:bg-secondary/10"
+                  type="button"
+                  onClick={copyRoomCode}
+                >
+                  Copy Code
+                </button>
+                <span className="px-4 py-2 rounded-full bg-surface-container-high text-xs font-bold tracking-widest text-on-surface-variant uppercase">
+                  {participants.length} Live
+                </span>
+              </div>
+              <p className="text-secondary text-xs mt-2 uppercase tracking-widest">Live Sync Active</p>
+              <p className="text-on-surface-variant text-xs uppercase tracking-widest">Collaborative Controls Enabled</p>
+              {isHostUser && !isHostPlaybackArmed ? (
+                <p className="text-[11px] text-secondary mt-2 uppercase tracking-wider">
+                  Host tip: click anywhere once to arm remote playback controls.
+                </p>
+              ) : null}
+              <div className="flex gap-1 mt-4">
+                <div className="h-2 w-12 rounded-full bg-primary glow-primary"></div>
+                <div className="h-2 w-12 rounded-full bg-primary glow-primary"></div>
+                <div className="h-2 w-12 rounded-full bg-primary glow-primary"></div>
+                <div className="h-2 w-12 rounded-full bg-secondary glow-secondary"></div>
+                <div className="h-2 w-12 rounded-full bg-surface-container-highest"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div className="music-room-main-grid grid grid-cols-1 lg:grid-cols-12 gap-8">
+          <section className="lg:col-span-3 order-3 lg:order-1">
+            <div id="room-mood-panel" className="relative overflow-hidden bg-gradient-to-br from-surface-container via-surface-container-high to-surface-container rounded-2xl p-5 border border-secondary/20 mb-5 shadow-[0_0_30px_rgba(0,244,254,0.08)]">
+              <div className="absolute -top-10 -right-10 h-24 w-24 rounded-full bg-secondary/15 blur-2xl"></div>
+              <div className="relative z-10">
+                <div className="flex items-center justify-between mb-4">
+                  <h4 className="font-headline text-sm font-black uppercase tracking-[0.18em] text-secondary">Mood Pulse</h4>
+                  {lastMoodSource ? (
+                    <span className="px-2 py-1 rounded-full bg-secondary/10 text-[10px] text-secondary uppercase tracking-widest">
+                      {lastMoodSource}
+                    </span>
+                  ) : null}
+                </div>
+                <div className="grid grid-cols-3 gap-2 mb-4">
+                  {[
+                    ["happy", "😊"],
+                    ["chill", "😌"],
+                    ["sad", "🌧"],
+                    ["hype", "🔥"],
+                    ["focused", "🧠"],
+                  ].map(([mood, emoji]) => (
+                  <button
+                    key={mood}
+                    type="button"
+                    disabled={isSubmittingMood}
+                    onClick={() => submitMoodUpdate(mood)}
+                    className="px-2 py-2 rounded-xl bg-surface-container-high text-xs font-bold uppercase tracking-wider hover:bg-secondary/20 border border-outline-variant/20 disabled:opacity-50"
+                  >
+                    <span className="mr-1">{emoji}</span>
+                    {mood}
+                  </button>
+                ))}
+                </div>
+                <textarea
+                  value={moodText}
+                  onChange={(event) => setMoodText(event.target.value)}
+                  placeholder="Describe your current vibe..."
+                  className="w-full bg-surface-container-high rounded-xl px-3 py-3 text-sm border border-outline-variant/20 focus:outline-none focus:border-secondary"
+                  rows={3}
+                />
+                <button
+                  type="button"
+                  onClick={() => submitMoodUpdate("")}
+                  disabled={isSubmittingMood || !moodText.trim()}
+                  className="mt-3 w-full px-3 py-3 rounded-xl border border-secondary/40 text-secondary text-xs font-black uppercase tracking-[0.15em] hover:bg-secondary/10 disabled:opacity-50"
+                >
+                  {isSubmittingMood ? "Updating Mood..." : "Detect Mood From Text"}
+                </button>
+              </div>
+            </div>
+
+            <h3 className="text-on-surface font-headline font-bold text-xl mb-6 px-2">Friends in the Room</h3>
+            <div className="flex flex-col gap-4">
+              {participants.map((name) => (
+                <div
+                  key={name}
+                  className="bg-surface-container rounded-lg p-4 flex items-center gap-4 border border-outline-variant/20"
+                >
+                  <div className="w-10 h-10 rounded-full bg-surface-container-highest flex items-center justify-center font-bold">
+                    {name.slice(0, 1).toUpperCase()}
+                  </div>
+                  <div className="flex-1">
+                    <div className="text-sm font-bold text-white">{name}</div>
+                    <div className="text-[10px] text-secondary flex items-center gap-1">
+                      <span className="material-symbols-outlined text-[12px]" style={{ fontVariationSettings: "'FILL' 1" }}>
+                        auto_awesome
+                      </span>
+                      <span>{moodsByUser[name]?.mood || "No mood yet"}</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="music-room-queue-actions mt-6 space-y-2">
+              <input
+                value={queueSearchQuery}
+                onChange={(event) => setQueueSearchQuery(event.target.value)}
+                placeholder="Add by song or artist"
+                className="w-full bg-surface-container-high rounded-lg px-3 py-2 text-sm border border-outline-variant/20 focus:outline-none focus:border-secondary"
+              />
+              <button
+                type="button"
+                onClick={addQueueTrackFromSearch}
+                disabled={isAddingQueueTrack}
+                className="w-full px-3 py-2 rounded-lg border border-secondary/40 text-secondary text-xs font-bold uppercase tracking-wider hover:bg-secondary/10 disabled:opacity-50"
+              >
+                Add From Search
+              </button>
+              <input
+                value={queueSpotifyLink}
+                onChange={(event) => setQueueSpotifyLink(event.target.value)}
+                placeholder="Paste Spotify link / URI"
+                className="w-full bg-surface-container-high rounded-lg px-3 py-2 text-sm border border-outline-variant/20 focus:outline-none focus:border-secondary"
+              />
+              <button
+                type="button"
+                onClick={addQueueTrackFromLink}
+                disabled={isAddingQueueTrack}
+                className="w-full px-3 py-2 rounded-lg border border-secondary/40 text-secondary text-xs font-bold uppercase tracking-wider hover:bg-secondary/10 disabled:opacity-50"
+              >
+                Add From Link
+              </button>
+            </div>
+          </section>
+
+          <section className="lg:col-span-6 order-1 lg:order-2">
+            <div className="bg-surface-container-highest rounded-xl p-8 glow-primary relative overflow-hidden flex flex-col items-center">
+              <div className="w-full aspect-square max-w-[320px] rounded-lg shadow-2xl mb-8 overflow-hidden relative bg-surface-container-low flex items-center justify-center">
+                {track?.albumImage ? (
+                  <img
+                    src={track.albumImage}
+                    alt={track.name || "Album"}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <span className="material-symbols-outlined text-7xl text-primary">album</span>
+                )}
+              </div>
+              <div className="text-center mb-8">
+                <h2 className="font-headline font-extrabold text-3xl text-white mb-2">{track?.name || "Loading track..."}</h2>
+                <p className="text-primary font-medium tracking-wide">{track?.artist || "Syncing room soundtrack"}</p>
+                {trackError ? <p className="text-xs text-on-surface-variant mt-3">{trackError}</p> : null}
+                {sdkError ? <p className="text-xs text-error mt-2">{sdkError}</p> : null}
+              </div>
+              <div className="music-room-controls flex gap-6 w-full max-w-sm">
+                <button
+                  className="flex-1 md:h-20 bg-surface-container-low hover:bg-primary/20 rounded-xl flex flex-col items-center justify-center transition-all border border-outline-variant/10 py-4 disabled:opacity-50"
+                  type="button"
+                  onClick={roomPlayback?.isPlaying || isPlaying ? pauseInsideMoodRoom : playInsideMoodRoom}
+                  disabled={!activeTrackId || isSyncingPlayback}
+                >
+                  <span className="material-symbols-outlined text-4xl mb-1 text-on-surface-variant" style={{ fontVariationSettings: "'FILL' 1" }}>
+                    {roomPlayback?.isPlaying || isPlaying ? "pause_circle" : "speaker"}
+                  </span>
+                  <span className="text-[10px] uppercase font-bold tracking-widest text-on-surface-variant">
+                    {isBootingPlayer ? "Preparing" : roomPlayback?.isPlaying || isPlaying ? "Pause Room" : "Play Room"}
+                  </span>
+                </button>
+                <button
+                  className="flex-1 md:h-20 bg-surface-container-low hover:bg-primary/20 rounded-xl flex flex-col items-center justify-center transition-all border border-outline-variant/10 py-4 disabled:opacity-50"
+                  type="button"
+                  onClick={togglePreviewPlayback}
+                  disabled={!track?.previewUrl}
+                >
+                  <span className="material-symbols-outlined text-4xl mb-1 text-on-surface-variant" style={{ fontVariationSettings: "'FILL' 1" }}>
+                    {isPlaying ? "pause_circle" : "play_circle"}
+                  </span>
+                  <span className="text-[10px] uppercase font-bold tracking-widest text-on-surface-variant">
+                    {isPlaying ? "Pause" : "Play Preview"}
+                  </span>
+                </button>
+                <button
+                  className="flex-1 md:h-20 bg-surface-container-low hover:bg-secondary/20 rounded-xl flex flex-col items-center justify-center transition-all border border-outline-variant/10 py-4 disabled:opacity-50"
+                  type="button"
+                  onClick={playNextTrack}
+                  disabled={isAdvancingTrack || isSyncingPlayback}
+                >
+                  <span className="material-symbols-outlined text-4xl mb-1 text-on-surface-variant" style={{ fontVariationSettings: "'FILL' 1" }}>
+                    skip_next
+                  </span>
+                  <span className="text-[10px] uppercase font-bold tracking-widest text-on-surface-variant">
+                    {isAdvancingTrack ? "Next..." : "Next Track"}
+                  </span>
+                </button>
+                <button
+                  className="flex-1 md:h-20 bg-surface-container-low hover:bg-secondary/20 rounded-xl flex flex-col items-center justify-center transition-all border border-outline-variant/10 py-4"
+                  type="button"
+                  onClick={() => submitVote(activeTrackId, "up")}
+                  disabled={!activeTrackId}
+                >
+                  <span className="material-symbols-outlined text-4xl mb-1 text-on-surface-variant" style={{ fontVariationSettings: "'FILL' 1" }}>
+                    thumb_up
+                  </span>
+                  <span className="text-[10px] uppercase font-bold tracking-widest text-on-surface-variant">Dope</span>
+                </button>
+                <button
+                  className="flex-1 md:h-20 bg-surface-container-low hover:bg-error/20 rounded-xl flex flex-col items-center justify-center transition-all border border-outline-variant/10 py-4"
+                  type="button"
+                  onClick={() => submitVote(activeTrackId, "down")}
+                  disabled={!activeTrackId}
+                >
+                  <span className="material-symbols-outlined text-4xl mb-1 text-on-surface-variant" style={{ fontVariationSettings: "'FILL' 1" }}>
+                    thumb_down
+                  </span>
+                  <span className="text-[10px] uppercase font-bold tracking-widest text-on-surface-variant">Drop</span>
+                </button>
+              </div>
+              {track?.previewUrl ? (
+                <audio
+                  ref={audioRef}
+                  src={track.previewUrl}
+                  onPause={() => setIsPlaying(false)}
+                  onEnded={() => setIsPlaying(false)}
+                  className="hidden"
+                />
+              ) : null}
+              {track?.spotifyUrl ? (
+                <a
+                  href={track.spotifyUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-4 text-xs text-secondary underline"
+                >
+                  Open in Spotify
+                </a>
+              ) : null}
+              <div className="w-full mt-10 px-4">
+                <div className="h-1.5 w-full bg-surface-container-low rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-primary shadow-[0_0_10px_rgba(223,142,255,1)]"
+                    style={{
+                      width: `${
+                        effectiveDurationMs
+                          ? Math.min(100, (currentPositionMs / effectiveDurationMs) * 100)
+                          : 0
+                      }%`,
+                    }}
+                  ></div>
+                </div>
+                <div className="flex justify-between mt-2 items-center gap-4">
+                  <span className="text-[10px] text-on-surface-variant font-bold">
+                    {formatTime(currentPositionMs)} / {formatTime(effectiveDurationMs)}
+                  </span>
+                </div>
+                <div className="flex justify-between mt-3 items-center gap-4">
+                  <span className="text-[10px] text-on-surface-variant font-bold">Vol {pendingVolume}%</span>
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    value={pendingVolume}
+                    onChange={(event) => changeRoomVolume(Number(event.target.value))}
+                    onMouseUp={commitRoomVolume}
+                    onTouchEnd={commitRoomVolume}
+                    onPointerUp={commitRoomVolume}
+                    className="w-44 accent-primary"
+                  />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section className="lg:col-span-3 order-2 lg:order-3">
+            <div className="flex justify-between items-center mb-6 px-2">
+              <h3 className="text-on-surface font-headline font-bold text-xl">Up Next</h3>
+              <span className="text-secondary text-xs font-bold uppercase tracking-widest">Live Voting</span>
+            </div>
+            <div className="flex flex-col gap-4">
+              {queue.map((track) => (
+                <div key={track.id} className="bg-surface-container rounded-lg p-3 flex items-center gap-3 relative group">
+                  <div className="w-12 h-12 rounded bg-surface-container-highest overflow-hidden shrink-0 flex items-center justify-center">
+                    {track.albumImage ? (
+                      <img src={track.albumImage} alt={track.name || "Queue track"} className="w-full h-full object-cover" />
+                    ) : (
+                      <span className="material-symbols-outlined text-primary">music_note</span>
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-bold text-white truncate">{track.name}</div>
+                    <div className="text-[10px] text-on-surface-variant truncate">{track.artist}</div>
+                  </div>
+                  <div className="flex flex-col items-center justify-center bg-surface-container-low rounded-md px-2 py-1 min-w-[42px]">
+                    <button type="button" onClick={() => submitVote(track.id, "up")}>
+                      <span className="material-symbols-outlined text-secondary text-lg" style={{ fontVariationSettings: "'FILL' 1" }}>
+                        expand_less
+                      </span>
+                    </button>
+                    <span className="text-[10px] font-bold text-white">{track.voteScore}</span>
+                    <button type="button" onClick={() => submitVote(track.id, "down")}>
+                      <span className="material-symbols-outlined text-error text-lg" style={{ fontVariationSettings: "'FILL' 1" }}>
+                        expand_more
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <button className="w-full mt-6 py-4 rounded-full bg-surface-container-highest text-on-surface-variant text-xs font-bold uppercase tracking-[0.2em] hover:text-white transition-colors border border-outline-variant/10 disabled:opacity-60 disabled:cursor-not-allowed" type="button" onClick={addQueueTrack} disabled={isAddingQueueTrack}>
+              {isAddingQueueTrack ? "Adding..." : "Auto DJ: Add 5 (Mood + Votes)"}
+            </button>
+          </section>
+        </div>
+      </main>
+
+      <nav className="music-room-mobile-nav md:hidden fixed bottom-6 left-1/2 -translate-x-1/2 w-[92%] max-w-lg z-50 flex justify-around items-center h-20 px-4 bg-[#262627]/60 backdrop-blur-[24px] rounded-full shadow-[0_0_50px_rgba(0,244,254,0.1)]">
+        <Link className="flex flex-col items-center justify-center text-[#00f4fe] scale-110 active:scale-90 transition-transform" to={`/room/${roomId}`}>
+          <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>play_circle</span>
+          <span className="text-[10px] font-['Manrope'] uppercase tracking-widest mt-1">Player</span>
+        </Link>
+        <button className="flex flex-col items-center justify-center text-[#adaaab] hover:text-white transition-colors active:scale-90" type="button" onClick={addQueueTrackByMood}>
+          <span className="material-symbols-outlined">queue_music</span>
+          <span className="text-[10px] font-['Manrope'] uppercase tracking-widest mt-1">Mood +1</span>
+        </button>
+        <button className="flex flex-col items-center justify-center text-[#adaaab] hover:text-white transition-colors active:scale-90" type="button" onClick={() => submitVote(queue[0]?.id, "up")}>
+          <span className="material-symbols-outlined">thumb_up</span>
+          <span className="text-[10px] font-['Manrope'] uppercase tracking-widest mt-1">Vote</span>
+        </button>
+        <button className="flex flex-col items-center justify-center text-[#adaaab] hover:text-white transition-colors active:scale-90" type="button" onClick={() => document.getElementById("room-mood-panel")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+          <span className="material-symbols-outlined">auto_awesome</span>
+          <span className="text-[10px] font-['Manrope'] uppercase tracking-widest mt-1">Vibe</span>
+        </button>
+      </nav>
+
+      <button className="music-room-fab fixed right-6 bottom-32 md:bottom-12 z-40 w-16 h-16 rounded-full bg-gradient-to-br from-primary to-primary-container flex items-center justify-center text-on-primary-container shadow-2xl hover:scale-110 active:scale-95 transition-all glow-primary" type="button" onClick={addQueueTrackByMood}>
+        <span className="material-symbols-outlined text-3xl">add</span>
+      </button>
+    </div>
+  );
+}

@@ -1,0 +1,6 @@
+REM Disable local Tailwind config - using CDN instead
+REM This file was auto-generated during React conversion
+REM To use local Tailwind, install: npm install -D tailwindcss postcss autoprefixer @tailwindcss/forms
+REM Then rename this file back to postcss.config.js and activate tailwind.config.js.disabled
+
+REM Original config disabled to avoid build errors
