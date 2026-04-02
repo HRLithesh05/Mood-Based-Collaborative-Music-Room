@@ -3,6 +3,8 @@ import dotenv from "dotenv";
 import express from "express";
 import helmet from "helmet";
 import { createServer } from "node:http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import mongoose from "mongoose";
 import morgan from "morgan";
 import { Server } from "socket.io";
@@ -13,7 +15,12 @@ import musicRouter from "./routes/music.routes.js";
 import moodsRouter from "./routes/moods.routes.js";
 import roomsRouter from "./routes/rooms.routes.js";
 
-dotenv.config();
+const currentFilePath = fileURLToPath(import.meta.url);
+const currentDirPath = path.dirname(currentFilePath);
+
+dotenv.config({
+  path: path.resolve(currentDirPath, "../.env"),
+});
 
 function validateServerEnvironment() {
   const requiredVars = [
@@ -24,11 +31,33 @@ function validateServerEnvironment() {
     "SPOTIFY_CLIENT_SECRET",
     "SPOTIFY_REDIRECT_URI",
   ];
+  const placeholderValues = new Set([
+    "replace-me",
+    "your_spotify_client_id",
+    "your_spotify_client_secret",
+  ]);
+  const spotifyVars = ["SPOTIFY_CLIENT_ID", "SPOTIFY_CLIENT_SECRET"];
 
   const missing = requiredVars.filter((key) => !String(process.env[key] || "").trim());
+  const placeholders = spotifyVars.filter((key) => {
+    const value = String(process.env[key] || "").trim().toLowerCase();
+    return placeholderValues.has(value);
+  });
+
   if (missing.length > 0) {
     console.error("Missing required server environment variables:", missing.join(", "));
     console.error("Update apps/server/.env before starting the API.");
+    process.exit(1);
+  }
+
+  if (placeholders.length > 0) {
+    console.error(
+      "Spotify environment variables still use placeholder values:",
+      placeholders.join(", "),
+    );
+    console.error(
+      "Set real Spotify app credentials in apps/server/.env to avoid OAuth client_id invalid errors.",
+    );
     process.exit(1);
   }
 }
@@ -45,10 +74,63 @@ const allowedOrigins = Array.from(
     "http://127.0.0.1:5173",
   ]),
 );
+
+function isPrivateIpv4(hostname) {
+  if (!/^\d+\.\d+\.\d+\.\d+$/.test(hostname)) {
+    return false;
+  }
+
+  const [a, b] = hostname.split(".").map((part) => Number(part));
+  if (a === 10) {
+    return true;
+  }
+
+  if (a === 192 && b === 168) {
+    return true;
+  }
+
+  if (a === 172 && b >= 16 && b <= 31) {
+    return true;
+  }
+
+  return false;
+}
+
+function isLocalDevelopmentOrigin(origin) {
+  try {
+    const { hostname } = new URL(origin);
+    if (hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1") {
+      return true;
+    }
+
+    return isPrivateIpv4(hostname);
+  } catch {
+    return false;
+  }
+}
+
+function isAllowedOrigin(origin) {
+  if (!origin) {
+    return true;
+  }
+
+  if (allowedOrigins.includes(origin)) {
+    return true;
+  }
+
+  return isLocalDevelopmentOrigin(origin);
+}
+
 const httpServer = createServer(app);
 const io = new Server(httpServer, {
   cors: {
-    origin: allowedOrigins,
+    origin(origin, callback) {
+      if (isAllowedOrigin(origin)) {
+        return callback(null, true);
+      }
+
+      return callback(new Error("Not allowed by CORS"));
+    },
   },
 });
 
@@ -56,7 +138,7 @@ app.use(helmet());
 app.use(
   cors({
     origin(origin, callback) {
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (isAllowedOrigin(origin)) {
         return callback(null, true);
       }
 

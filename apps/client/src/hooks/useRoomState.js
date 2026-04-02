@@ -3,6 +3,32 @@ import { getRoom } from '../lib/api';
 import { getSocket } from '../lib/socket';
 import { SOCKET_EVENTS } from '@moodroom/shared';
 
+function normalizeParticipants(participants) {
+  if (Array.isArray(participants)) {
+    return participants;
+  }
+
+  if (participants && typeof participants === 'object') {
+    return Object.values(participants);
+  }
+
+  return [];
+}
+
+function readAuthUserId() {
+  try {
+    const raw = localStorage.getItem('mood-room-auth-user');
+    if (!raw) {
+      return '';
+    }
+
+    const parsed = JSON.parse(raw);
+    return String(parsed?.id || '').trim();
+  } catch {
+    return '';
+  }
+}
+
 export function useRoomState(roomId) {
   const [room, setRoom] = useState(null);
   const [queue, setQueue] = useState([]);
@@ -29,12 +55,12 @@ export function useRoomState(roomId) {
         if (isMounted) {
           setRoom(response.room);
           setQueue(response.room.queue || []);
-          setParticipants(Object.values(response.room.participants || {}));
-          setCurrentTrack(response.room.currentTrack || null);
+          setParticipants(normalizeParticipants(response.room.participants));
+          setCurrentTrack(response.room.playback?.currentTrack || null);
           
           // Determine if current user is host
-          const userId = localStorage.getItem('mood-room-user-id');
-          setIsHost(response.room.hostUserId === userId);
+          const userId = readAuthUserId();
+          setIsHost(Boolean(userId) && response.room.hostUserId === userId);
           
           setError(null);
         }
@@ -63,8 +89,8 @@ export function useRoomState(roomId) {
       if (isMounted) {
         setRoom(data.room);
         setQueue(data.room?.queue || []);
-        setParticipants(Object.values(data.room?.participants || {}));
-        setCurrentTrack(data.room?.currentTrack || null);
+        setParticipants(normalizeParticipants(data.room?.participants));
+        setCurrentTrack(data.room?.playback?.currentTrack || null);
       }
     });
 
@@ -78,7 +104,7 @@ export function useRoomState(roomId) {
     // Listen for presence updates
     socket.on(SOCKET_EVENTS.PRESENCE_UPDATED, (data) => {
       if (isMounted) {
-        setParticipants(Object.values(data.participants || {}));
+        setParticipants(normalizeParticipants(data.participants));
       }
     });
 
@@ -107,8 +133,8 @@ export function useRoomState(roomId) {
         .then((response) => {
           setRoom(response.room);
           setQueue(response.room.queue || []);
-          setParticipants(Object.values(response.room.participants || {}));
-          setCurrentTrack(response.room.currentTrack || null);
+          setParticipants(normalizeParticipants(response.room.participants));
+          setCurrentTrack(response.room.playback?.currentTrack || null);
           setError(null);
         })
         .catch((err) => {

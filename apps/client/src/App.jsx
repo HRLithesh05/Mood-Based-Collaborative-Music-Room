@@ -18,6 +18,7 @@ function App() {
         <Route path="/login/spotify" element={<SpotifyEntryPage />} />
         <Route path="/auth/callback" element={<AuthCallbackPage />} />
         <Route path="/join-create" element={<JoinCreatePage />} />
+        <Route path="/join" element={<JoinCreatePage />} />
         <Route path="/room/:roomId" element={<MusicRoomPage />} />
         <Route path="/mood-selection/:roomId" element={<MoodSelectionPage />} />
         <Route path="/music-room/:roomId" element={<MusicRoomPage />} />

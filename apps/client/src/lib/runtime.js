@@ -47,11 +47,6 @@ export function resolvePublicAppOrigin() {
   if (!location) {
     return "http://localhost:5173";
   }
-
-  if (isLoopbackHost(location.hostname)) {
-    return "http://localhost:5173";
-  }
-
   return normalizeOrigin(location.origin);
 }
 

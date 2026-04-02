@@ -1,12 +1,141 @@
 import { QRCodeSVG } from 'qrcode.react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+
+function isLoopbackHost(hostname) {
+  const host = String(hostname || '').toLowerCase();
+  return host === 'localhost' || host === '127.0.0.1' || host === '::1';
+}
+
+function isPrivateIpv4(hostname) {
+  if (!/^\d+\.\d+\.\d+\.\d+$/.test(hostname)) {
+    return false;
+  }
+
+  const [a, b] = hostname.split('.').map((part) => Number(part));
+  if (a === 10) {
+    return true;
+  }
+
+  if (a === 192 && b === 168) {
+    return true;
+  }
+
+  if (a === 172 && b >= 16 && b <= 31) {
+    return true;
+  }
+
+  return false;
+}
+
+function extractPrivateIpv4(candidateText) {
+  const matches = String(candidateText || '').match(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g) || [];
+  return matches.find((candidate) => isPrivateIpv4(candidate)) || null;
+}
+
+function detectLanIpv4(timeoutMs = 1500) {
+  if (typeof window === 'undefined' || typeof RTCPeerConnection === 'undefined') {
+    return Promise.resolve(null);
+  }
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const pc = new RTCPeerConnection({ iceServers: [] });
+
+    const finalize = (value) => {
+      if (settled) {
+        return;
+      }
+
+      settled = true;
+      try {
+        pc.onicecandidate = null;
+        pc.close();
+      } catch {
+        // Ignore RTCPeerConnection close errors.
+      }
+      resolve(value);
+    };
+
+    pc.onicecandidate = (event) => {
+      const candidate = event?.candidate?.candidate || '';
+      const ip = extractPrivateIpv4(candidate);
+      if (ip) {
+        finalize(ip);
+        return;
+      }
+
+      if (!event.candidate) {
+        finalize(null);
+      }
+    };
+
+    pc.createDataChannel('mood-room-lan-probe');
+    pc
+      .createOffer()
+      .then((offer) => pc.setLocalDescription(offer))
+      .catch(() => finalize(null));
+
+    setTimeout(() => finalize(null), timeoutMs);
+  });
+}
+
+async function resolveShareableRoomUrl(roomUrl) {
+  const raw = String(roomUrl || '').trim();
+  if (!raw) {
+    return raw;
+  }
+
+  try {
+    const parsed = new URL(raw);
+    if (!isLoopbackHost(parsed.hostname)) {
+      return parsed.toString();
+    }
+
+    const lanIp = await detectLanIpv4();
+    if (!lanIp) {
+      return parsed.toString();
+    }
+
+    parsed.hostname = lanIp;
+    return parsed.toString();
+  } catch {
+    return raw;
+  }
+}
 
 export default function QRCodeModal({ isOpen, onClose, roomCode, roomUrl }) {
   const [copied, setCopied] = useState(false);
+  const [effectiveRoomUrl, setEffectiveRoomUrl] = useState(roomUrl);
+
+  useEffect(() => {
+    setEffectiveRoomUrl(roomUrl);
+    setCopied(false);
+  }, [roomUrl, isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    let active = true;
+
+    const resolveUrl = async () => {
+      const nextUrl = await resolveShareableRoomUrl(roomUrl);
+      if (active) {
+        setEffectiveRoomUrl(nextUrl);
+      }
+    };
+
+    resolveUrl();
+
+    return () => {
+      active = false;
+    };
+  }, [isOpen, roomUrl]);
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(roomUrl);
+      await navigator.clipboard.writeText(effectiveRoomUrl);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch (err) {
@@ -47,7 +176,7 @@ export default function QRCodeModal({ isOpen, onClose, roomCode, roomUrl }) {
         {/* QR Code */}
         <div className="bg-white p-6 rounded-lg mb-6 flex justify-center">
           <QRCodeSVG 
-            value={roomUrl} 
+            value={effectiveRoomUrl} 
             size={200}
             level="H"
             includeMargin={true}

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Html5QrcodeScanner } from "html5-qrcode";
-import { createGuestSession, createRoom, joinRoom, logout } from "../lib/api";
+import { BottomNavBar, QRCodeModal, TopAppBar } from "../components/shared";
+import { createGuestSession, createRoom, joinRoom } from "../lib/api";
 import { getSpotifyLoginUrl, isAuthenticated, readAuthUser } from "../lib/auth";
+import { resolvePublicAppOrigin } from "../lib/runtime";
 import { saveSession } from "../lib/session";
 
 function normalizeRoomCode(value) {
@@ -43,6 +45,7 @@ export default function JoinCreatePage() {
   const [searchParams] = useSearchParams();
   const [authUser, setAuthUser] = useState(readAuthUser());
   const spotifyLoginUrl = getSpotifyLoginUrl();
+  const publicOrigin = resolvePublicAppOrigin();
 
   const [roomName, setRoomName] = useState("");
   const [theme, setTheme] = useState("hype");
@@ -53,6 +56,7 @@ export default function JoinCreatePage() {
   const [showScanner, setShowScanner] = useState(false);
   const [showQRModal, setShowQRModal] = useState(false);
   const [generatedRoomCode, setGeneratedRoomCode] = useState(null);
+  const [generatedRoomId, setGeneratedRoomId] = useState(null);
   const scannerRef = useRef(null);
 
   const themeOptions = [
@@ -60,30 +64,36 @@ export default function JoinCreatePage() {
       id: "chill",
       label: "chill",
       icon: "nightlight",
-      imageUrl: "https://lh3.googleusercontent.com/aida-public/AB6AXuAzdN2xs5Tx56X2lPWLCAjsUlMiha2GBLP86CdOSkOxbjGesb2GKSY_qppftvriXhsKwkZwLWom_B3HGal_H-9p1uTZqg4lrzCnlFkDIIwAPQQ5SiSxTb5GlHJEOQ-jeXY95wh93FbalFJzE2SMSioiaWjdD1w5FMegR9Lp2coFrohy18_aznqIuDG9aGxT26mqgXS3Xdj0uxtaggXQOMDd94btWIwe1pvnxueUGRCAgBRQSAJp1OUEBmmgh0MsJJbn9YWtzEAgd_Q",
-      imageAlt: "Dark aesthetic interior with soft purple neon lighting and indoor plants casting long shadows"
+      imageUrl:
+        "https://lh3.googleusercontent.com/aida-public/AB6AXuAzdN2xs5Tx56X2lPWLCAjsUlMiha2GBLP86CdOSkOxbjGesb2GKSY_qppftvriXhsKwkZwLWom_B3HGal_H-9p1uTZqg4lrzCnlFkDIIwAPQQ5SiSxTb5GlHJEOQ-jeXY95wh93FbalFJzE2SMSioiaWjdD1w5FMegR9Lp2coFrohy18_aznqIuDG9aGxT26mqgXS3Xdj0uxtaggXQOMDd94btWIwe1pvnxueUGRCAgBRQSAJp1OUEBmmgh0MsJJbn9YWtzEAgd_Q",
+      imageAlt:
+        "Dark aesthetic interior with soft purple neon lighting and indoor plants casting long shadows",
     },
     {
       id: "hype",
       label: "hype",
       icon: "bolt",
-      imageUrl: "https://lh3.googleusercontent.com/aida-public/AB6AXuDbkbsYUpkPMKcNgyK3YEQcgh0FOEtaBDe1WnNUdoOrg2u9LYUBDbv3wT4Pmp5-fqBD-bsNmPCYQI2xsEOfqpOpqVXnT-OHCYXTO6U7L0PyulTxD4cXrNqOOUxAC3nKwHWOk8AemQlzfyLgEl6QueSiKk63M0wncdR7oIs8yJkkuVTCICobZjo1xDsmy8D3-8vw2Bl_y7p4CyyKjUTHReDgNu-dCiSetKDDmbcKVI7LrwZqUN28A_kXtL-aFXc3ReG9UPuhpD6jSr0",
-      imageAlt: "Dynamic concert lighting with vibrant magenta and blue laser beams piercing through artificial fog"
+      imageUrl:
+        "https://lh3.googleusercontent.com/aida-public/AB6AXuDbkbsYUpkPMKcNgyK3YEQcgh0FOEtaBDe1WnNUdoOrg2u9LYUBDbv3wT4Pmp5-fqBD-bsNmPCYQI2xsEOfqpOpqVXnT-OHCYXTO6U7L0PyulTxD4cXrNqOOUxAC3nKwHWOk8AemQlzfyLgEl6QueSiKk63M0wncdR7oIs8yJkkuVTCICobZjo1xDsmy8D3-8vw2Bl_y7p4CyyKjUTHReDgNu-dCiSetKDDmbcKVI7LrwZqUN28A_kXtL-aFXc3ReG9UPuhpD6jSr0",
+      imageAlt:
+        "Dynamic concert lighting with vibrant magenta and blue laser beams piercing through artificial fog",
     },
     {
       id: "study",
       label: "study",
       icon: "auto_stories",
-      imageUrl: "https://lh3.googleusercontent.com/aida-public/AB6AXuBuDQn8qxbZjT62B-UIWIiS--Yt8vqfqZV02ZII-eJCe9zEVfzbrs7tHYxexoHLhPt12RMJ-OKOXTdseYR3VJ2OsqkNqG-cQzvo6EMdh1p4IzRjmGKs96_mdmxzk3FwvrmD9KpbAx5k8jqs_xPYrBZ4x9QQY-nVJF3KHEHsBCc_IcwViAl_CvTGMLsLMTUwCPQq31iRB0XHOW-sYUtgVEwlBJJ_8N_cQJHjn9I-ELUjYK_sqN-Lny71V2TgNbJaswIcZ5GVHwvi5-U",
-      imageAlt: "Minimalist dark wooden desk with a single desk lamp illuminating an open book and a steaming mug"
-    }
+      imageUrl:
+        "https://lh3.googleusercontent.com/aida-public/AB6AXuBuDQn8qxbZjT62B-UIWIiS--Yt8vqfqZV02ZII-eJCe9zEVfzbrs7tHYxexoHLhPt12RMJ-OKOXTdseYR3VJ2OsqkNqG-cQzvo6EMdh1p4IzRjmGKs96_mdmxzk3FwvrmD9KpbAx5k8jqs_xPYrBZ4x9QQY-nVJF3KHEHsBCc_IcwViAl_CvTGMLsLMTUwCPQq31iRB0XHOW-sYUtgVEwlBJJ_8N_cQJHjn9I-ELUjYK_sqN-Lny71V2TgNbJaswIcZ5GVHwvi5-U",
+      imageAlt:
+        "Minimalist dark wooden desk with a single desk lamp illuminating an open book and a steaming mug",
+    },
   ];
 
-  // Handle URL query params for deep linking
   useEffect(() => {
     const queryCode = normalizeRoomCode(
       searchParams.get("code") || searchParams.get("roomCode") || "",
     );
+
     if (queryCode.length === 6) {
       setJoinCode(queryCode);
     }
@@ -112,7 +122,6 @@ export default function JoinCreatePage() {
     return response?.user || null;
   };
 
-  // QR Scanner setup
   useEffect(() => {
     if (!showScanner) {
       return undefined;
@@ -151,11 +160,6 @@ export default function JoinCreatePage() {
     };
   }, [showScanner]);
 
-  const handleLogout = async () => {
-    await logout();
-    navigate("/", { replace: true });
-  };
-
   const handleCreate = async () => {
     setError("");
 
@@ -184,16 +188,9 @@ export default function JoinCreatePage() {
         roomCode: response.room.code,
       });
 
-      // Store for QR modal
       setGeneratedRoomCode(response.room.code);
-      
-      // Show QR modal before navigating
+      setGeneratedRoomId(response.room.id);
       setShowQRModal(true);
-      
-      // Navigate after 2 seconds or when modal closed
-      setTimeout(() => {
-        navigate(`/mood-selection/${response.room.id}`);
-      }, 3000);
     } catch (err) {
       setError(err?.response?.data?.message || "Could not create room");
     } finally {
@@ -239,21 +236,23 @@ export default function JoinCreatePage() {
 
   return (
     <div className="app-shell join-create-page bg-background text-on-surface font-body selection:bg-primary/30 min-h-screen">
-      {/* Hero Decorative Background */}
+      <TopAppBar
+        navItems={[
+          { label: "Home", to: "/" },
+          { label: "My Rooms", to: "/join-create" },
+          { label: "Mood Settings", to: "/join-create" },
+        ]}
+        onQRClick={() => setShowQRModal(true)}
+        onProfileClick={() => navigate("/login")}
+      />
+
       <div className="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
         <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-primary/10 blur-[120px] rounded-full"></div>
         <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-secondary/10 blur-[120px] rounded-full"></div>
       </div>
 
-      {/* Top App Bar */}
-      <TopAppBar 
-        onQRClick={() => setShowQRModal(true)}
-        onProfileClick={() => navigate('/login')}
-      />
-
-      <main className="pt-32 pb-24 px-6 max-w-7xl mx-auto">
-        {/* Header Section */}
-        <div className="mb-16 text-center md:text-left">
+      <main className="join-create-main pt-32 pb-24 px-6 max-w-7xl mx-auto">
+        <div className="title-block mb-16 text-center md:text-left">
           <h1 className="font-headline text-5xl md:text-7xl font-extrabold tracking-tighter mb-4 leading-none">
             Enter the <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-primary-container">Greenhouse.</span>
           </h1>
@@ -262,17 +261,14 @@ export default function JoinCreatePage() {
           </p>
         </div>
 
-        {/* Error Display */}
         {error && (
           <div className="mb-6 glass-card p-4 rounded-lg border border-error/50 bg-error/10">
             <p className="text-error text-sm">{error}</p>
           </div>
         )}
 
-        {/* Main Content: Bento Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-          {/* Create Room Section (Glass Card) */}
-          <GlassCard className="lg:col-span-7 p-8 md:p-12 glow-primary flex flex-col justify-between">
+          <section className="lg:col-span-7 glass-card rounded-xl p-8 md:p-12 glow-primary border border-white/5 flex flex-col justify-between">
             <div>
               <div className="flex items-center gap-3 mb-8">
                 <span className="material-symbols-outlined text-primary scale-125">add_circle</span>
@@ -280,7 +276,6 @@ export default function JoinCreatePage() {
               </div>
 
               <div className="space-y-10">
-                {/* Room Name Input */}
                 <div className="group">
                   <label className="block text-xs font-label uppercase tracking-widest text-on-surface-variant mb-3">
                     Room Name
@@ -294,23 +289,32 @@ export default function JoinCreatePage() {
                   />
                 </div>
 
-                {/* Theme Selection */}
                 <div>
                   <label className="block text-xs font-label uppercase tracking-widest text-on-surface-variant mb-6">
                     Select Mood
                   </label>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     {themeOptions.map((themeOption) => (
-                      <RoomThemeCard
+                      <button
                         key={themeOption.id}
-                        theme={themeOption.id}
-                        icon={themeOption.icon}
-                        label={themeOption.label}
-                        imageUrl={themeOption.imageUrl}
-                        imageAlt={themeOption.imageAlt}
-                        isSelected={theme === themeOption.id}
                         onClick={() => setTheme(themeOption.id)}
-                      />
+                        className={`relative overflow-hidden group rounded-lg aspect-video p-4 flex flex-col justify-end text-left transition-all ${
+                          theme === themeOption.id
+                            ? "border-2 border-primary ring-4 ring-primary/20"
+                            : "border border-white/5 hover:border-primary/50"
+                        }`}
+                      >
+                        <img
+                          className="absolute inset-0 w-full h-full object-cover opacity-40 group-hover:scale-110 transition-transform duration-500"
+                          src={themeOption.imageUrl}
+                          alt={themeOption.imageAlt}
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent"></div>
+                        <div className="relative z-10">
+                          <span className="material-symbols-outlined text-primary mb-1">{themeOption.icon}</span>
+                          <p className="font-headline font-bold text-lg">{themeOption.label}</p>
+                        </div>
+                      </button>
                     ))}
                   </div>
                 </div>
@@ -323,7 +327,7 @@ export default function JoinCreatePage() {
                   href={spotifyLoginUrl}
                   className="w-full block text-center bg-gradient-to-r from-primary to-primary-container text-on-primary-container font-headline font-black py-5 rounded-full text-lg hover:scale-[1.02] active:scale-95 transition-all shadow-xl shadow-primary/20 uppercase tracking-widest"
                 >
-                  Connect Spotify to Create
+                  Connect with Spotify
                 </a>
               ) : (
                 <button
@@ -335,10 +339,9 @@ export default function JoinCreatePage() {
                 </button>
               )}
             </div>
-          </GlassCard>
+          </section>
 
-          {/* Join Room Section (Glass Card) */}
-          <GlassCard className="lg:col-span-5 p-8 md:p-12 glow-secondary flex flex-col">
+          <section className="lg:col-span-5 glass-card rounded-xl p-8 md:p-12 glow-secondary border border-white/5 flex flex-col">
             <div className="flex items-center gap-3 mb-8">
               <span className="material-symbols-outlined text-secondary scale-125">sensors</span>
               <h2 className="font-headline text-2xl font-bold tracking-tight">Join a Room</h2>
@@ -354,19 +357,16 @@ export default function JoinCreatePage() {
                   <label className="block text-xs font-label uppercase tracking-widest text-on-surface-variant mb-3">
                     Room Code
                   </label>
-                  <div className="flex gap-3">
-                    <input
-                      type="text"
-                      value={joinCode}
-                      onChange={(e) => setJoinCode(normalizeRoomCode(e.target.value))}
-                      maxLength={6}
-                      className="w-full bg-surface-container-highest border-0 border-b-2 border-transparent focus:border-secondary focus:ring-0 text-3xl font-headline font-black py-4 px-0 transition-all placeholder:text-outline/20 text-center tracking-[1rem] uppercase"
-                      placeholder="MD-88X"
-                    />
-                  </div>
+                  <input
+                    type="text"
+                    value={joinCode}
+                    onChange={(e) => setJoinCode(normalizeRoomCode(e.target.value))}
+                    maxLength={6}
+                    className="w-full bg-surface-container-highest border-0 border-b-2 border-transparent focus:border-secondary focus:ring-0 text-3xl font-headline font-black py-4 px-0 transition-all placeholder:text-outline/20 text-center tracking-[1rem] uppercase"
+                    placeholder="MD-88X"
+                  />
                 </div>
 
-                {/* Scan QR Button */}
                 <button
                   onClick={() => setShowScanner(!showScanner)}
                   className="w-full bg-surface-container-highest text-on-surface border border-outline-variant/30 font-headline font-bold py-4 rounded-full text-sm hover:bg-surface-container-high transition-all flex items-center justify-center gap-2"
@@ -375,7 +375,6 @@ export default function JoinCreatePage() {
                   {showScanner ? "Close Scanner" : "Scan QR Code"}
                 </button>
 
-                {/* QR Scanner Container */}
                 {showScanner && (
                   <div id="mood-room-qr-scanner" className="w-full rounded-lg overflow-hidden"></div>
                 )}
@@ -390,22 +389,34 @@ export default function JoinCreatePage() {
               </div>
             </div>
 
-            {/* Recent Rooms Subtle List */}
             <div className="mt-12 pt-8 border-t border-white/5">
               <h3 className="text-[10px] font-label uppercase tracking-[0.2em] text-outline mb-4">
                 Recent Sanctuaries
               </h3>
               <div className="space-y-3">
-                <div className="flex items-center justify-between p-3 rounded-lg hover:bg-white/5 transition-colors cursor-pointer group">
+                <button
+                  type="button"
+                  onClick={() => setJoinCode(generatedRoomCode || joinCode)}
+                  className="w-full flex items-center justify-between p-3 rounded-lg hover:bg-white/5 transition-colors cursor-pointer group"
+                >
                   <div className="flex items-center gap-3">
                     <div className="w-2 h-2 rounded-full bg-secondary shadow-[0_0_8px_#00f4fe]"></div>
-                    <span className="text-sm font-medium">Cyberpunk Rain Lounge</span>
+                    <span className="text-sm font-medium">
+                      {generatedRoomCode
+                        ? `Your latest room (${generatedRoomCode})`
+                        : "Cyberpunk Rain Lounge"}
+                    </span>
                   </div>
                   <span className="material-symbols-outlined text-outline group-hover:text-secondary transition-colors">
                     arrow_forward_ios
                   </span>
-                </div>
-                <div className="flex items-center justify-between p-3 rounded-lg hover:bg-white/5 transition-colors cursor-pointer group">
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setJoinCode("L0FI22")}
+                  className="w-full flex items-center justify-between p-3 rounded-lg hover:bg-white/5 transition-colors cursor-pointer group"
+                >
                   <div className="flex items-center gap-3">
                     <div className="w-2 h-2 rounded-full bg-outline"></div>
                     <span className="text-sm font-medium text-on-surface-variant">Lofi Hip Hop Study</span>
@@ -413,27 +424,25 @@ export default function JoinCreatePage() {
                   <span className="material-symbols-outlined text-outline group-hover:text-secondary transition-colors">
                     arrow_forward_ios
                   </span>
-                </div>
+                </button>
               </div>
             </div>
-          </GlassCard>
+          </section>
         </div>
       </main>
 
-      {/* Bottom Navigation (Mobile) */}
       <BottomNavBar activeTab="vibe" />
 
-      {/* QR Code Modal */}
       <QRCodeModal
         isOpen={showQRModal}
         onClose={() => {
           setShowQRModal(false);
-          if (generatedRoomCode) {
-            navigate(`/mood-selection/${generatedRoomCode}`);
+          if (generatedRoomId) {
+            navigate(`/mood-selection/${generatedRoomId}`);
           }
         }}
         roomCode={generatedRoomCode || "DEMO"}
-        roomUrl={`${window.location.origin}/join?code=${generatedRoomCode || "DEMO"}`}
+        roomUrl={`${publicOrigin}/join?code=${generatedRoomCode || "DEMO"}`}
       />
     </div>
   );

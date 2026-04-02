@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { TopAppBar, BottomNavBar } from "../components/shared";
-import { MoodCard } from "../components/mood";
 import { submitMood } from "../lib/api";
 import { isAuthenticated } from "../lib/auth";
 import { readSession } from "../lib/session";
@@ -13,6 +12,19 @@ const moodToEmoji = {
   hype: "🔥",
   focused: "🧠",
 };
+
+function normalizeMoodValue(value) {
+  if (typeof value === "string") {
+    return value.trim().toLowerCase();
+  }
+
+  if (value && typeof value === "object") {
+    const candidate = value.mood || value.value || value.label || "";
+    return String(candidate).trim().toLowerCase();
+  }
+
+  return "";
+}
 
 export default function MoodSelectionPage() {
   const { roomId } = useParams();
@@ -32,11 +44,11 @@ export default function MoodSelectionPage() {
   }, [navigate]);
 
   const quickMoods = [
-    { label: "Happy", value: "happy", emoji: "😊" },
-    { label: "Chill", value: "chill", emoji: "😌" },
-    { label: "Sad", value: "sad", emoji: "🌊" },
-    { label: "Hype", value: "hype", emoji: "🔥" },
-    { label: "Focused", value: "focused", emoji: "🧠" },
+    { label: "Happy", value: "happy", emoji: "😊", hoverClass: "group-hover:text-primary" },
+    { label: "Chill", value: "chill", emoji: "😌", hoverClass: "group-hover:text-secondary" },
+    { label: "Sad", value: "sad", emoji: "🌊", hoverClass: "group-hover:text-tertiary" },
+    { label: "Hype", value: "hype", emoji: "🔥", hoverClass: "group-hover:text-error" },
+    { label: "Focused", value: "focused", emoji: "🧠", hoverClass: "group-hover:text-white" },
   ];
 
   const handleDetect = async () => {
@@ -58,7 +70,7 @@ export default function MoodSelectionPage() {
         userName: session.userName,
         text: text.trim(),
       });
-      setResult(response.mood);
+      setResult(normalizeMoodValue(response.mood));
       setSelectedQuickMood(null);
     } catch (err) {
       setError(err?.response?.data?.message || "Mood detection failed");
@@ -82,7 +94,7 @@ export default function MoodSelectionPage() {
         userName: session.userName,
         mood,
       });
-      setResult(response.mood);
+      setResult(normalizeMoodValue(response.mood));
       setText("");
     } catch (err) {
       setError(err?.response?.data?.message || "Mood update failed");
@@ -101,23 +113,25 @@ export default function MoodSelectionPage() {
     navigate(`/room/${targetRoomId}`);
   };
 
-  const displayMood = result || selectedQuickMood;
+  const displayMood = normalizeMoodValue(result || selectedQuickMood) || "chill";
 
   return (
     <div className="app-shell mood-selection-page bg-background text-on-surface font-body selection:bg-primary/30 min-h-screen">
-      {/* Top App Bar */}
-      <TopAppBar 
-        onQRClick={() => navigate('/join-create')}
-        onProfileClick={() => navigate('/login')}
+      <TopAppBar
+        navItems={[
+          { label: "Home", to: "/" },
+          { label: "My Rooms", to: "/join-create" },
+          { label: "Mood Settings", to: "/join-create" },
+        ]}
+        onQRClick={() => navigate("/join-create")}
+        onProfileClick={() => navigate("/login")}
       />
 
-      <main className="pt-24 pb-32 min-h-screen px-6 max-w-5xl mx-auto relative overflow-hidden">
-        {/* Ambient Background Glow */}
+      <main className="mood-selection-main pt-24 pb-32 min-h-screen px-6 max-w-5xl mx-auto relative overflow-hidden">
         <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[800px] h-[800px] pointer-events-none -z-10">
           <div className="w-full h-full bg-secondary/15 blur-[100px] rounded-full"></div>
         </div>
 
-        {/* Hero Section / Mood Detection */}
         <section className="flex flex-col items-center text-center mt-12 mb-20">
           <h1 className="font-headline text-5xl md:text-7xl font-extrabold tracking-tight mb-4 text-white leading-[1.1]">
             How are you <span className="text-secondary italic">feeling</span> right now?
@@ -126,7 +140,6 @@ export default function MoodSelectionPage() {
             Type your thoughts or let our AI analyze your vibe to curate the perfect digital ecosystem for your room.
           </p>
 
-          {/* Mood Input Panel */}
           <div className="w-full max-w-2xl bg-surface-container-low rounded-xl p-6 md:p-8 transition-all duration-500 border border-outline-variant/10 focus-within:shadow-[0_0_30px_rgba(0,244,254,0.1)]">
             <div className="relative group">
               <textarea
@@ -155,7 +168,6 @@ export default function MoodSelectionPage() {
             </div>
           </div>
 
-          {/* Error Display */}
           {error && (
             <div className="mt-6 glass-card p-4 rounded-lg border border-error/50 bg-error/10 max-w-2xl">
               <p className="text-error text-sm">{error}</p>
@@ -163,11 +175,9 @@ export default function MoodSelectionPage() {
           )}
         </section>
 
-        {/* AI Feedback State (Result Display) */}
         {displayMood && (
           <section className="mb-24 flex flex-col items-center">
             <div className="relative group">
-              {/* Glowing Aura Background */}
               <div className="absolute inset-0 bg-secondary/20 blur-[100px] rounded-full scale-150 animate-pulse"></div>
               
               <div className="relative bg-surface-container-highest/60 backdrop-blur-3xl p-10 rounded-xl flex flex-col items-center border border-secondary/20 shadow-2xl">
@@ -196,7 +206,6 @@ export default function MoodSelectionPage() {
           </section>
         )}
 
-        {/* Quick Select Grid */}
         <section className="max-w-4xl mx-auto mb-16">
           <div className="flex items-center justify-between mb-8">
             <h3 className="font-headline text-xl font-bold text-white">Quick Select</h3>
@@ -205,18 +214,42 @@ export default function MoodSelectionPage() {
 
           <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
             {quickMoods.map((mood) => (
-              <MoodCard
+              <button
                 key={mood.value}
-                emoji={mood.emoji}
-                label={mood.label}
-                isActive={selectedQuickMood === mood.value || (!selectedQuickMood && result === mood.value)}
                 onClick={() => handleQuickMood(mood.value)}
-              />
+                className={`group flex flex-col items-center justify-center p-8 rounded-xl transition-all duration-300 border ${
+                  selectedQuickMood === mood.value || (!selectedQuickMood && result === mood.value)
+                    ? "bg-surface-container-highest border-secondary/40 shadow-[0_0_30px_rgba(0,244,254,0.1)] relative overflow-hidden"
+                    : "bg-surface-container border-transparent hover:bg-surface-container-highest"
+                } ${mood.value === "focused" ? "col-span-2 md:col-span-1" : ""}`}
+                disabled={loading}
+              >
+                {(selectedQuickMood === mood.value || (!selectedQuickMood && result === mood.value)) && (
+                  <div className="absolute inset-0 bg-secondary/5"></div>
+                )}
+                <span
+                  className={`text-4xl mb-4 relative z-10 transition-transform duration-300 ${
+                    selectedQuickMood === mood.value || (!selectedQuickMood && result === mood.value)
+                      ? ""
+                      : "group-hover:scale-125"
+                  }`}
+                >
+                  {mood.emoji}
+                </span>
+                <span
+                  className={`font-label text-xs tracking-widest uppercase relative z-10 ${
+                    selectedQuickMood === mood.value || (!selectedQuickMood && result === mood.value)
+                      ? "text-secondary font-bold"
+                      : `text-on-surface-variant ${mood.hoverClass}`
+                  }`}
+                >
+                  {mood.label}
+                </span>
+              </button>
             ))}
           </div>
         </section>
 
-        {/* Curated Mood Preview Bento */}
         <section className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="md:col-span-2 bg-surface-container-low rounded-lg p-8 relative overflow-hidden flex flex-col justify-end min-h-[300px]">
             <img
@@ -253,7 +286,6 @@ export default function MoodSelectionPage() {
         </section>
       </main>
 
-      {/* Bottom Navigation */}
       <BottomNavBar activeTab="vibe" />
     </div>
   );
