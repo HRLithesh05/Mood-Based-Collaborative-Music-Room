@@ -1,0 +1,34 @@
+{
+  "name": "mood-based-collaborative-music-room",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev:client": "npm run dev -w client",
+    "dev:client:host": "npm run dev -w client -- --host 0.0.0.0 --port 5173",
+    "dev:server": "npm run dev -w @moodroom/server",
+    "dev": "npm run dev:server",
+    "start:client": "npm run dev:client:host",
+    "start:server": "npm run start -w @moodroom/server",
+    "build:client": "npm run build -w client",
+    "install:all": "npm install --workspaces"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HRLithesh05/Mood-Based-Collaborative-Music-Room.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+
+  "bugs": {
+    "url": "https://github.com/HRLithesh05/Mood-Based-Collaborative-Music-Room/issues"
+  },
+  "homepage": "https://github.com/HRLithesh05/Mood-Based-Collaborative-Music-Room#readme",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
+}
