@@ -1,0 +1,106 @@
+<!doctype html>
+<html class="dark" lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              // Primary colors
+              primary: "#df8eff",
+              "primary-container": "#d878ff",
+              "primary-dim": "#bb00fc",
+              "primary-fixed": "#d878ff",
+              "primary-fixed-dim": "#d061ff",
+              "on-primary": "#4f006d",
+              "on-primary-container": "#3d0055",
+              "on-primary-fixed": "#000000",
+              "on-primary-fixed-variant": "#4b0068",
+              "inverse-primary": "#9a00d0",
+              
+              // Secondary colors
+              secondary: "#00f4fe",
+              "secondary-dim": "#00e5ee",
+              "secondary-container": "#00696e",
+              "secondary-fixed": "#00f4fe",
+              "secondary-fixed-dim": "#00e5ee",
+              "on-secondary": "#00575b",
+              "on-secondary-container": "#dffdff",
+              "on-secondary-fixed": "#004346",
+              "on-secondary-fixed-variant": "#006266",
+              
+              // Tertiary colors
+              tertiary: "#ff7cba",
+              "tertiary-container": "#fa65b0",
+              "tertiary-dim": "#fd68b3",
+              "tertiary-fixed": "#ff8bc0",
+              "tertiary-fixed-dim": "#ff72b7",
+              "on-tertiary": "#570035",
+              "on-tertiary-container": "#400026",
+              "on-tertiary-fixed": "#37001f",
+              "on-tertiary-fixed-variant": "#730048",
+              
+              // Error colors
+              error: "#ff6e84",
+              "error-container": "#a70138",
+              "error-dim": "#d73357",
+              "on-error": "#490013",
+              "on-error-container": "#ffb2b9",
+              
+              // Background & Surface
+              background: "#0e0e0f",
+              "on-background": "#ffffff",
+              surface: "#0e0e0f",
+              "surface-dim": "#0e0e0f",
+              "surface-bright": "#2c2c2d",
+              "surface-container-lowest": "#000000",
+              "surface-container-low": "#131314",
+              "surface-container": "#1a191b",
+              "surface-container-high": "#201f21",
+              "surface-container-highest": "#262627",
+              "surface-variant": "#262627",
+              "on-surface": "#ffffff",
+              "on-surface-variant": "#adaaab",
+              "surface-tint": "#df8eff",
+              
+              // Other
+              outline: "#767576",
+              "outline-variant": "#484849",
+              "inverse-surface": "#fcf8f9",
+              "inverse-on-surface": "#565556",
+            },
+            fontFamily: {
+              headline: ["Plus Jakarta Sans", "sans-serif"],
+              body: ["Manrope", "sans-serif"],
+              label: ["Manrope", "sans-serif"],
+            },
+            borderRadius: {
+              DEFAULT: "1rem",
+              lg: "2rem",
+              xl: "3rem",
+              full: "9999px",
+            },
+          },
+        },
+      };
+    </script>
+    <title>MusicRoom</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

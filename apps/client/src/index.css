@@ -1,0 +1,489 @@
+* {
+  box-sizing: border-box;
+}
+
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:root {
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-snappy: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --card-border: rgba(255, 255, 255, 0.08);
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  width: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: "Manrope", sans-serif;
+  color: #ffffff;
+  background: #0e0e0f;
+  overflow-x: hidden;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: -25vmax;
+  pointer-events: none;
+  z-index: -2;
+  background:
+    radial-gradient(circle at 15% 20%, rgba(223, 142, 255, 0.16), transparent 52%),
+    radial-gradient(circle at 85% 75%, rgba(0, 244, 254, 0.14), transparent 48%);
+  filter: blur(80px);
+  animation: ambient-drift 18s ease-in-out infinite alternate;
+}
+
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+  background-size: 36px 36px;
+  mask-image: radial-gradient(circle at center, rgba(0, 0, 0, 0.55), transparent 92%);
+}
+
+.app-shell {
+  position: relative;
+  isolation: isolate;
+}
+
+.route-screen {
+  min-height: 100%;
+}
+
+.top-appbar-shell {
+  transition: backdrop-filter 320ms var(--ease-smooth),
+    background-color 320ms var(--ease-smooth),
+    box-shadow 320ms var(--ease-smooth);
+}
+
+.app-nav-link {
+  position: relative;
+}
+
+.app-nav-link::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 0;
+  height: 2px;
+  background: linear-gradient(90deg, rgba(223, 142, 255, 0.95), rgba(0, 244, 254, 0.95));
+  border-radius: 999px;
+  transform: translateX(-50%);
+  transition: width 240ms var(--ease-smooth);
+}
+
+.app-nav-link:hover::after {
+  width: 100%;
+}
+
+.icon-action-btn {
+  position: relative;
+}
+
+.icon-action-btn::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(0, 244, 254, 0.2), transparent 70%);
+  opacity: 0;
+  transform: scale(0.75);
+  transition: opacity 220ms var(--ease-smooth), transform 220ms var(--ease-smooth);
+}
+
+.icon-action-btn:hover::before {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.bottom-nav-shell {
+  overflow: hidden;
+}
+
+.bottom-nav-tab .bottom-nav-pill {
+  position: absolute;
+  inset: auto 8px 6px;
+  height: 28px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(223, 142, 255, 0.2), rgba(0, 244, 254, 0.16));
+  opacity: 0;
+  transform: scale(0.85);
+  transition: opacity 220ms var(--ease-smooth), transform 220ms var(--ease-smooth);
+}
+
+.bottom-nav-tab.is-active .bottom-nav-pill {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.bottom-nav-tab .material-symbols-outlined,
+.bottom-nav-tab span:last-child {
+  position: relative;
+  z-index: 1;
+}
+
+.app-shell main > section,
+.app-shell main > div {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+
+.app-shell main > section:nth-of-type(2),
+.app-shell main > div:nth-of-type(2) {
+  animation-delay: 0ms;
+}
+
+.app-shell main > section:nth-of-type(3),
+.app-shell main > div:nth-of-type(3) {
+  animation-delay: 0ms;
+}
+
+.app-shell main > section:nth-of-type(4),
+.app-shell main > div:nth-of-type(4) {
+  animation-delay: 0ms;
+}
+
+.app-shell main > section:nth-of-type(5),
+.app-shell main > div:nth-of-type(5) {
+  animation-delay: 0ms;
+}
+
+.material-symbols-outlined {
+  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+  transition: transform 220ms var(--ease-smooth), color 220ms var(--ease-smooth);
+}
+
+a,
+button,
+input,
+textarea,
+select {
+  transition:
+    transform 260ms var(--ease-smooth),
+    opacity 220ms var(--ease-smooth),
+    border-color 220ms var(--ease-smooth),
+    background-color 220ms var(--ease-smooth),
+    color 220ms var(--ease-smooth),
+    box-shadow 260ms var(--ease-smooth);
+}
+
+button,
+a {
+  will-change: transform;
+}
+
+button:active,
+a:active {
+  transform: scale(0.98);
+}
+
+input,
+textarea,
+select {
+  border: 1px solid transparent;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: none;
+  border-color: rgba(0, 244, 254, 0.45);
+  box-shadow: 0 0 0 3px rgba(0, 244, 254, 0.15);
+}
+
+.glass-card {
+  background: rgba(38, 38, 39, 0.6);
+  border: 1px solid var(--card-border);
+  backdrop-filter: blur(24px);
+}
+
+.glow-primary {
+  box-shadow: 0 0 40px rgba(223, 142, 255, 0.12);
+}
+
+.glow-secondary {
+  box-shadow: 0 0 40px rgba(0, 244, 254, 0.12);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .glass-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 18px 45px rgba(0, 0, 0, 0.35);
+  }
+
+  .glow-primary:hover {
+    box-shadow: 0 0 44px rgba(223, 142, 255, 0.22);
+  }
+
+  .glow-secondary:hover {
+    box-shadow: 0 0 44px rgba(0, 244, 254, 0.22);
+  }
+
+  button:hover .material-symbols-outlined,
+  a:hover .material-symbols-outlined {
+    transform: translateY(-1px) scale(1.04);
+  }
+}
+
+.landing-page .hero-title,
+.join-create-page h1,
+.mood-selection-page h1,
+.music-room-page h1 {
+  text-wrap: balance;
+}
+
+.music-room-page .music-room-main-grid {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .route-screen {
+    animation: route-shift-enter 420ms var(--ease-smooth);
+  }
+
+  .app-shell {
+    animation: page-enter 600ms var(--ease-smooth);
+  }
+
+  .app-shell main > section,
+  .app-shell main > div {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.995);
+    filter: blur(4px);
+    animation: section-enter 760ms var(--ease-smooth) forwards;
+  }
+
+  .app-shell main > section:nth-of-type(2),
+  .app-shell main > div:nth-of-type(2) {
+    animation-delay: 80ms;
+  }
+
+  .app-shell main > section:nth-of-type(3),
+  .app-shell main > div:nth-of-type(3) {
+    animation-delay: 150ms;
+  }
+
+  .app-shell main > section:nth-of-type(4),
+  .app-shell main > div:nth-of-type(4) {
+    animation-delay: 220ms;
+  }
+
+  .app-shell main > section:nth-of-type(5),
+  .app-shell main > div:nth-of-type(5) {
+    animation-delay: 280ms;
+  }
+
+  .music-room-page .music-room-main-grid {
+    animation: section-enter 760ms var(--ease-smooth) 120ms forwards;
+  }
+}
+
+.music-room-page .music-room-controls button {
+  min-height: 82px;
+}
+
+.track-swap-fade {
+  animation: track-swap-fade 260ms var(--ease-smooth);
+}
+
+.music-room-page .music-room-queue-actions input,
+.music-room-page .music-room-queue-actions button {
+  border-radius: 0.75rem;
+}
+
+@media (max-width: 1024px) {
+  .landing-page .hero-section {
+    min-height: auto;
+    padding-top: 1.75rem;
+    padding-bottom: 3.75rem;
+  }
+
+  .landing-page .hero-title {
+    font-size: clamp(2.4rem, 8vw, 4.5rem);
+  }
+
+  .landing-page .hero-image {
+    height: clamp(260px, 44vw, 420px);
+  }
+
+  .join-create-page .join-create-main,
+  .mood-selection-page .mood-selection-main,
+  .music-room-page .music-room-main {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  .music-room-page .music-room-controls {
+    gap: 0.75rem;
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 768px) {
+  .app-shell main > section,
+  .app-shell main > div {
+    animation-duration: 620ms;
+  }
+
+  .landing-page .hero-title,
+  .join-create-page h1,
+  .mood-selection-page h1,
+  .music-room-page h1 {
+    letter-spacing: -0.03em;
+  }
+
+  .join-create-page .title-block {
+    margin-bottom: 2.25rem;
+  }
+
+  .music-room-page .music-room-main {
+    padding-top: 6.25rem;
+    padding-bottom: 8rem;
+  }
+
+  .music-room-page .music-room-main-grid {
+    gap: 1.15rem;
+  }
+
+  .music-room-page .music-room-controls {
+    flex-wrap: wrap;
+  }
+
+  .music-room-page .music-room-controls button {
+    flex: 1 1 calc(50% - 0.4rem);
+    min-width: calc(50% - 0.4rem);
+    min-height: 68px;
+  }
+
+  .music-room-page .music-room-fab {
+    width: 3.35rem;
+    height: 3.35rem;
+    right: 1rem;
+    bottom: 6.4rem;
+  }
+
+  .music-room-page .music-room-mobile-nav {
+    height: 4.45rem;
+    bottom: 0.85rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .landing-page .hero-title {
+    font-size: clamp(2rem, 11vw, 2.7rem);
+  }
+
+  .landing-page .feature-grid,
+  .music-room-page .music-room-main-grid {
+    gap: 0.85rem;
+  }
+
+  .music-room-page .music-room-controls button {
+    min-width: 100%;
+    flex-basis: 100%;
+  }
+
+  .join-create-page .join-create-main,
+  .mood-selection-page .mood-selection-main,
+  .music-room-page .music-room-main {
+    padding-left: 0.8rem;
+    padding-right: 0.8rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+
+  .app-shell main > section,
+  .app-shell main > div,
+  .music-room-page .music-room-main-grid {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes route-shift-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+    filter: blur(3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0);
+  }
+}
+
+@keyframes section-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.995);
+    filter: blur(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes track-swap-fade {
+  from {
+    opacity: 0.35;
+    transform: translate3d(0, 6px, 0) scale(0.995);
+    filter: blur(2px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes ambient-drift {
+  from {
+    transform: translate3d(-1.2%, -1.5%, 0) scale(1);
+  }
+
+  to {
+    transform: translate3d(1.8%, 1.2%, 0) scale(1.06);
+  }
+}

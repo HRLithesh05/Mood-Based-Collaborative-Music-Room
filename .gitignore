@@ -5,7 +5,7 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 lerna-debug.log*
-
+DELETE_LATER
 # Diagnostic reports (https://nodejs.org/api/report.html)
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
@@ -68,7 +68,25 @@ web_modules/
 # dotenv environment variable files
 .env
 .env.*
-!.env.example
+HOW_TO_RUN.md
+# Environment examples (intentionally excluded for now)
+.env.example
+**/.env.example
+scripts
+# Local tunnel and secret material
+ngrok.yml
+*.pem
+*.key
+docs
+*.p12
+*.crt
+INSTRUCTIONS.txt
+.npmrc
+activate-frontend.sh
+.envrc
+secrets/
+*.secret
+*.secrets
 
 # parcel-bundler cache (https://parceljs.org/)
 .cache
