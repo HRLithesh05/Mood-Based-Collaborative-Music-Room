@@ -1,5 +1,6 @@
 import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useState } from 'react';
+import { resolveApiBaseUrl } from '../../lib/runtime';
 
 function isLoopbackHost(hostname) {
   const host = String(hostname || '').toLowerCase();
@@ -91,6 +92,39 @@ async function resolveShareableRoomUrl(roomUrl) {
       return parsed.toString();
     }
 
+    const configuredPublicOrigin = String(import.meta.env.VITE_PUBLIC_APP_URL || '').trim();
+    if (configuredPublicOrigin) {
+      try {
+        const configured = new URL(configuredPublicOrigin);
+        if (!isLoopbackHost(configured.hostname)) {
+          parsed.protocol = configured.protocol;
+          parsed.host = configured.host;
+          return parsed.toString();
+        }
+      } catch {
+        // Ignore invalid VITE_PUBLIC_APP_URL and continue fallbacks.
+      }
+    }
+
+    try {
+      const apiBase = resolveApiBaseUrl().replace(/\/$/, '');
+      const metaResponse = await fetch(`${apiBase}/meta`, { method: 'GET' });
+      if (metaResponse.ok) {
+        const meta = await metaResponse.json();
+        const lanOrigin = String(meta?.lanOrigin || '').trim();
+        if (lanOrigin) {
+          const lan = new URL(lanOrigin);
+          if (!isLoopbackHost(lan.hostname)) {
+            parsed.protocol = lan.protocol;
+            parsed.host = lan.host;
+            return parsed.toString();
+          }
+        }
+      }
+    } catch {
+      // Ignore meta fetch failures and continue LAN probe fallback.
+    }
+
     const lanIp = await detectLanIpv4();
     if (!lanIp) {
       return parsed.toString();
@@ -105,12 +139,9 @@ async function resolveShareableRoomUrl(roomUrl) {
 
 export default function QRCodeModal({ isOpen, onClose, roomCode, roomUrl }) {
   const [copied, setCopied] = useState(false);
-  const [effectiveRoomUrl, setEffectiveRoomUrl] = useState(roomUrl);
+  const [resolvedRoomUrl, setResolvedRoomUrl] = useState('');
 
-  useEffect(() => {
-    setEffectiveRoomUrl(roomUrl);
-    setCopied(false);
-  }, [roomUrl, isOpen]);
+  const effectiveRoomUrl = resolvedRoomUrl || roomUrl;
 
   useEffect(() => {
     if (!isOpen) {
@@ -122,7 +153,7 @@ export default function QRCodeModal({ isOpen, onClose, roomCode, roomUrl }) {
     const resolveUrl = async () => {
       const nextUrl = await resolveShareableRoomUrl(roomUrl);
       if (active) {
-        setEffectiveRoomUrl(nextUrl);
+        setResolvedRoomUrl(nextUrl);
       }
     };
 

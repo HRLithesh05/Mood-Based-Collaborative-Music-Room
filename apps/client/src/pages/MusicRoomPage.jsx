@@ -6,7 +6,6 @@ import {
   addTrackToRoomQueue,
   addTrackToRoomQueueByLink,
   addTrackToRoomQueueByQuery,
-  getCurrentTrack,
   leaveRoom,
   pauseRoom,
   playNextRoomTrack,
@@ -69,9 +68,9 @@ export default function MusicRoomPage() {
   const session = readSession();
   const publicOrigin = resolvePublicAppOrigin();
 
-  const { room, queue, participants, isHost, loading, error } = useRoomState(roomId);
+  const { room, queue, participants, currentTrack: roomCurrentTrack, isHost, loading, error } = useRoomState(roomId);
 
-  const [currentTrack, setCurrentTrack] = useState(null);
+  const [optimisticTrack, setOptimisticTrack] = useState(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [volume, setVolume] = useState(70);
   const [progress, setProgress] = useState(0);
@@ -86,8 +85,11 @@ export default function MusicRoomPage() {
 
   const deviceIdRef = useRef(null);
   const volumeTimeoutRef = useRef(null);
+  const progressTickerRef = useRef(null);
+  const optimisticTrackTimeoutRef = useRef(null);
+  const autoSeedRoomRef = useRef("");
 
-  const displayTrack = currentTrack || room?.playback?.currentTrack || queue?.[0] || null;
+  const displayTrack = optimisticTrack || roomCurrentTrack || room?.playback?.currentTrack || queue?.[0] || null;
   const displayQueue = useMemo(() => {
     const activeTrackId = String(displayTrack?.id || "");
     return (queue || []).filter((track) => String(track?.id || "") !== activeTrackId);
@@ -105,31 +107,6 @@ export default function MusicRoomPage() {
       };
     });
   }, [participants, room]);
-
-  useEffect(() => {
-    if (!roomId) {
-      return;
-    }
-
-    const fetchTrackState = async () => {
-      try {
-        const response = await getCurrentTrack(roomId);
-        setCurrentTrack(response.track || null);
-        setIsPlaying(Boolean(response.isPlaying));
-        setProgress(Number(response.progress) || 0);
-        setDuration(Number(response.duration) || 0);
-      } catch {
-        // Keep UI running with local state if Spotify endpoint is unavailable.
-      }
-    };
-
-    fetchTrackState();
-    const interval = setInterval(fetchTrackState, 8000);
-
-    return () => {
-      clearInterval(interval);
-    };
-  }, [roomId]);
 
   useEffect(() => {
     if (typeof room?.playback?.isPlaying === "boolean") {
@@ -150,13 +127,105 @@ export default function MusicRoomPage() {
   }, [room]);
 
   useEffect(() => {
+    const roomTrackId = String(roomCurrentTrack?.id || "");
+    const optimisticTrackId = String(optimisticTrack?.id || "");
+    if (!optimisticTrackId) {
+      return;
+    }
+
+    if (roomTrackId && roomTrackId === optimisticTrackId) {
+      setOptimisticTrack(null);
+      if (optimisticTrackTimeoutRef.current) {
+        clearTimeout(optimisticTrackTimeoutRef.current);
+        optimisticTrackTimeoutRef.current = null;
+      }
+    }
+  }, [roomCurrentTrack, optimisticTrack]);
+
+  useEffect(() => {
+    if (progressTickerRef.current) {
+      clearInterval(progressTickerRef.current);
+      progressTickerRef.current = null;
+    }
+
+    if (!isPlaying) {
+      return undefined;
+    }
+
+    progressTickerRef.current = setInterval(() => {
+      setProgress((previous) => {
+        const next = previous + 250;
+        if (duration > 0) {
+          return Math.min(next, duration);
+        }
+
+        return next;
+      });
+    }, 250);
+
+    return () => {
+      if (progressTickerRef.current) {
+        clearInterval(progressTickerRef.current);
+        progressTickerRef.current = null;
+      }
+    };
+  }, [isPlaying, duration]);
+
+  useEffect(() => {
+    return () => {
+      if (progressTickerRef.current) {
+        clearInterval(progressTickerRef.current);
+      }
+
+      if (optimisticTrackTimeoutRef.current) {
+        clearTimeout(optimisticTrackTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!roomId || !room || loading || !isHost) {
+      return;
+    }
+
+    const hasQueue = Array.isArray(queue) && queue.length > 0;
+    const hasCurrentTrack = Boolean(roomCurrentTrack?.id || room?.playback?.currentTrack?.id);
+    if (hasQueue || hasCurrentTrack) {
+      return;
+    }
+
+    if (autoSeedRoomRef.current === roomId) {
+      return;
+    }
+
+    autoSeedRoomRef.current = roomId;
+
+    const seedQueue = async () => {
+      try {
+        await addTrackToRoomQueue(roomId, "mood", 6);
+      } catch (err) {
+        setLocalError(
+          err?.response?.data?.message
+            || "Could not load default mood songs automatically. Use Add Track to continue.",
+        );
+      }
+    };
+
+    seedQueue();
+  }, [roomId, room, loading, isHost, queue, roomCurrentTrack]);
+
+  useEffect(() => {
     if (!isHost || !roomId) {
       return;
     }
 
     const registerDevice = async () => {
       try {
-        const deviceId = localStorage.getItem("spotify-device-id") || "web-player";
+        const deviceId = localStorage.getItem("spotify-device-id");
+        if (!deviceId) {
+          return;
+        }
+
         deviceIdRef.current = deviceId;
         await registerHostDevice(roomId, deviceId);
       } catch {
@@ -185,7 +254,7 @@ export default function MusicRoomPage() {
         return;
       }
 
-      await playRoom(roomId, trackId, deviceIdRef.current || "web-player");
+      await playRoom(roomId, trackId, deviceIdRef.current || undefined);
       setIsPlaying(true);
       setLocalError("");
     } catch (err) {
@@ -198,10 +267,28 @@ export default function MusicRoomPage() {
       return;
     }
 
+    const optimisticNextTrack = displayQueue[0] || null;
+    if (optimisticNextTrack?.id) {
+      setOptimisticTrack(optimisticNextTrack);
+      setProgress(0);
+      setDuration(Number(optimisticNextTrack.durationMs) || 0);
+      setIsPlaying(true);
+
+      if (optimisticTrackTimeoutRef.current) {
+        clearTimeout(optimisticTrackTimeoutRef.current);
+      }
+
+      optimisticTrackTimeoutRef.current = setTimeout(() => {
+        setOptimisticTrack(null);
+        optimisticTrackTimeoutRef.current = null;
+      }, 3000);
+    }
+
     try {
       await playNextRoomTrack(roomId);
       setLocalError("");
     } catch (err) {
+      setOptimisticTrack(null);
       setLocalError(err?.response?.data?.message || "Skip failed");
     }
   };
@@ -349,7 +436,7 @@ export default function MusicRoomPage() {
               <img alt="Host profile" className="w-full h-full object-cover" src={avatarPool[0]} />
             </div>
             <div>
-              <div className="text-white font-black font-headline text-lg">{room?.name || "Mood Room"}</div>
+              <div className="text-white font-black font-headline text-lg">{room?.name || "MusicRoom"}</div>
               <div className="text-on-surface-variant text-xs">{isHost ? "Host Controls" : "Participant Mode"}</div>
             </div>
           </div>
@@ -435,12 +522,12 @@ export default function MusicRoomPage() {
 
           <section className="lg:col-span-6 order-1 lg:order-2">
             <div className="bg-surface-container-highest rounded-xl p-8 glow-primary relative overflow-hidden flex flex-col items-center">
-              <div className="w-full aspect-square max-w-[320px] rounded-lg shadow-2xl mb-8 overflow-hidden relative group">
+              <div key={`cover-${displayTrack?.id || "none"}`} className="w-full aspect-square max-w-[320px] rounded-lg shadow-2xl mb-8 overflow-hidden relative group track-swap-fade">
                 <img alt={displayTrack?.name || "Now playing"} className="w-full h-full object-cover" src={getTrackImage(displayTrack)} />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
               </div>
 
-              <div className="text-center mb-8 w-full">
+              <div key={`meta-${displayTrack?.id || "none"}`} className="text-center mb-8 w-full track-swap-fade">
                 <h2 className="font-headline font-extrabold text-3xl text-white mb-2 truncate">{displayTrack?.name || "Waiting for the next track"}</h2>
                 <p className="text-primary font-medium tracking-wide truncate">
                   {displayTrack?.artists?.map((a) => a.name).join(", ") || displayTrack?.artist || "Room queue powered by Spotify"}

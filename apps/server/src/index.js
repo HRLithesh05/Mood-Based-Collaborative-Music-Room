@@ -3,6 +3,7 @@ import dotenv from "dotenv";
 import express from "express";
 import helmet from "helmet";
 import { createServer } from "node:http";
+import { networkInterfaces } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import mongoose from "mongoose";
@@ -96,6 +97,42 @@ function isPrivateIpv4(hostname) {
   return false;
 }
 
+function getLanIpv4Host() {
+  const nets = networkInterfaces();
+  const names = Object.keys(nets);
+
+  for (const name of names) {
+    const addresses = nets[name] || [];
+    for (const address of addresses) {
+      if (!address || address.family !== "IPv4" || address.internal) {
+        continue;
+      }
+
+      if (isPrivateIpv4(address.address)) {
+        return address.address;
+      }
+    }
+  }
+
+  return "";
+}
+
+function getLanClientOrigin() {
+  const lanHost = getLanIpv4Host();
+  if (!lanHost) {
+    return "";
+  }
+
+  try {
+    const configured = new URL(configuredClientUrl);
+    const protocol = configured.protocol || "http:";
+    const port = configured.port ? `:${configured.port}` : "";
+    return `${protocol}//${lanHost}${port}`;
+  } catch {
+    return `http://${lanHost}:5173`;
+  }
+}
+
 function isLocalDevelopmentOrigin(origin) {
   try {
     const { hostname } = new URL(origin);
@@ -178,11 +215,14 @@ app.get("/api/health", (_req, res) => {
 });
 
 app.get("/api/meta", (_req, res) => {
+  const lanOrigin = getLanClientOrigin();
   res.status(200).json({
     app: "Mood Room",
     version: "0.1.0",
     mode: process.env.NODE_ENV || "development",
     message: "Server foundation ready with initial room and mood APIs.",
+    clientUrl: configuredClientUrl,
+    lanOrigin,
   });
 });
 

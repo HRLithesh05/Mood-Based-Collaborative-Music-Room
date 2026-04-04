@@ -7,16 +7,17 @@ export default function BottomNavBar({ activeTab = 'vibe' }) {
   ];
 
   return (
-    <nav className="md:hidden fixed bottom-6 left-1/2 -translate-x-1/2 w-[92%] max-w-lg z-50 bg-[#262627]/60 backdrop-blur-[24px] rounded-full flex justify-around items-center h-20 px-4 shadow-[0_0_50px_rgba(0,244,254,0.1)]">
+    <nav className="bottom-nav-shell md:hidden fixed bottom-6 left-1/2 -translate-x-1/2 w-[92%] max-w-lg z-50 bg-[#262627]/60 backdrop-blur-[24px] rounded-full flex justify-around items-center h-20 px-4 shadow-[0_0_50px_rgba(0,244,254,0.1)]">
       {tabs.map((tab) => (
         <button
           key={tab.id}
-          className={`flex flex-col items-center justify-center transition-all duration-100 ${
+          className={`bottom-nav-tab relative flex flex-col items-center justify-center transition-all duration-100 ${
             activeTab === tab.id
-              ? 'text-secondary scale-110'
+              ? 'is-active text-secondary scale-110'
               : 'text-on-surface-variant hover:text-on-surface'
           } active:scale-90`}
         >
+          <span className="bottom-nav-pill" aria-hidden="true"></span>
           <span 
             className="material-symbols-outlined"
             style={activeTab === tab.id ? { fontVariationSettings: "'FILL' 1" } : {}}

@@ -35,6 +35,23 @@ function replaceLoopbackWithCurrentHost(urlString) {
   }
 }
 
+function parseNonLoopbackOrigin(candidate) {
+  const normalized = normalizeOrigin(candidate);
+  if (!normalized) {
+    return "";
+  }
+
+  try {
+    const parsed = new URL(normalized);
+    if (isLoopbackHost(parsed.hostname)) {
+      return "";
+    }
+    return parsed.toString().replace(/\/$/, "");
+  } catch {
+    return "";
+  }
+}
+
 export function resolvePublicAppOrigin() {
   const envOrigin = replaceLoopbackWithCurrentHost(
     normalizeOrigin(import.meta.env.VITE_PUBLIC_APP_URL),
@@ -51,9 +68,12 @@ export function resolvePublicAppOrigin() {
 }
 
 export function resolveApiBaseUrl() {
-  const envApi = replaceLoopbackWithCurrentHost(
-    normalizeOrigin(import.meta.env.VITE_API_URL),
-  );
+  const rawEnvApi = String(import.meta.env.VITE_API_URL || "").trim();
+  if (rawEnvApi.startsWith("/")) {
+    return rawEnvApi;
+  }
+
+  const envApi = replaceLoopbackWithCurrentHost(normalizeOrigin(rawEnvApi));
   if (envApi) {
     return envApi;
   }
@@ -64,10 +84,52 @@ export function resolveApiBaseUrl() {
 }
 
 export function resolveSocketBaseUrl() {
-  const envSocket = normalizeOrigin(import.meta.env.VITE_SOCKET_URL);
+  const rawEnvSocket = String(import.meta.env.VITE_SOCKET_URL || "").trim();
+  if (rawEnvSocket.startsWith("/")) {
+    return rawEnvSocket;
+  }
+
+  const envSocket = normalizeOrigin(rawEnvSocket);
   if (envSocket) {
     return envSocket;
   }
 
   return resolveApiBaseUrl().replace(/\/api\/?$/, "");
+}
+
+let preferredNetworkOriginPromise = null;
+
+export async function resolvePreferredNetworkOrigin() {
+  const location = readWindowLocation();
+  if (!location) {
+    return "";
+  }
+
+  if (!isLoopbackHost(location.hostname)) {
+    return normalizeOrigin(location.origin);
+  }
+
+  const configuredOrigin = parseNonLoopbackOrigin(import.meta.env.VITE_PUBLIC_APP_URL);
+  if (configuredOrigin) {
+    return configuredOrigin;
+  }
+
+  if (!preferredNetworkOriginPromise) {
+    preferredNetworkOriginPromise = (async () => {
+      try {
+        const apiBaseUrl = resolveApiBaseUrl().replace(/\/$/, "");
+        const response = await fetch(`${apiBaseUrl}/meta`, { method: "GET" });
+        if (!response.ok) {
+          return "";
+        }
+
+        const meta = await response.json();
+        return parseNonLoopbackOrigin(meta?.lanOrigin || "");
+      } catch {
+        return "";
+      }
+    })();
+  }
+
+  return preferredNetworkOriginPromise;
 }

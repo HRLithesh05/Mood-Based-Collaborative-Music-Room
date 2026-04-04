@@ -1,121 +1,185 @@
-# Mood-Based-Collaborative-Music-Room
+# MusicRoom (Mood-Based Collaborative Music Room)
 
-A real-time collaborative music platform with AI mood detection, Spotify integration, and synchronized playback.
+MusicRoom is a real-time collaborative listening app where participants join a room, share mood signals, and control a Spotify-backed queue together.
 
----
+## Overview
 
-## 🚀 Quick Start (UPDATED - EASIEST WAY!)
+This project is a monorepo with:
+- React + Vite frontend
+- Express + Socket.IO backend
+- MongoDB for persistence
+- Spotify OAuth and playback integration
 
-### ⚡ Method 1: Double-Click to Start
+Core goals:
+- Create/join rooms in real time
+- Sync queue, votes, playback state, and participants
+- Seed mood-aware song sets by default
+- Support local, LAN, and ngrok-based public access
 
-1. **Check Status:** Double-click `CHECK-STATUS.bat` in root folder
-2. **Start Project:** Double-click `START-PROJECT.bat` in root folder  
-3. **Open Browser:** Go to `http://localhost:5173`
+## Features
 
-### 💻 Method 2: Command Line
+- Real-time room state updates over Socket.IO
+- Host-controlled Spotify playback
+- Queue add by mood, search, and direct Spotify link
+- Vote-based queue shaping (dope/drop)
+- QR-based room sharing
+- LAN-friendly and ngrok-friendly URL handling
+- Mood-based default queue seeding for new rooms
 
-**⚠️ IMPORTANT: Run from ROOT folder, NOT inside apps/server or apps/client!**
+## Tech Stack
 
-```bash
-# Navigate to project root
-cd "c:\Users\HR Lithesh\Downloads\fsd project\Mood-Based-Collaborative-Music-Room"
+- Frontend: React, Vite, React Router
+- Backend: Node.js, Express, Socket.IO
+- Database: MongoDB + Mongoose
+- Auth: JWT + Spotify OAuth
+- Tooling: npm workspaces
 
-# Terminal 1: Start backend
-npm run dev:server
+## Repository Structure
 
-# Terminal 2: Start frontend (open new terminal)
-npm run dev:client
+```text
+apps/
+	client/   # React + Vite frontend
+	server/   # Express + Socket.IO API
+packages/
+	shared/   # shared constants/contracts
+docs/
+	steps/    # implementation notes
+scripts/
+	setup-public-ngrok.ps1
 ```
 
-Then open `http://localhost:5173` in your browser.
+## Prerequisites
 
----
+- Node.js 18+
+- npm 9+
+- MongoDB running locally (or accessible URI)
+- Spotify Developer App
 
-## ❌ Common Mistake - DON'T Do This!
+## Environment Setup
 
-```bash
-# ❌ WRONG - Running inside individual folders
-cd apps/server
-npm start    # This won't work!
+### Server env
 
-cd apps/client  
-npm start    # This won't work either!
-```
+Create apps/server/.env and set real credentials.
 
-The project uses **npm workspaces** and must be run from the ROOT folder!
+Required keys:
 
----
-
-## 📚 Documentation
-
-- **START_HERE.md** - Quick reference & error fixes
-- **HOW_TO_RUN.md** - Complete guide with troubleshooting
-- **IMPLEMENTATION_COMPLETE.md** - Technical documentation
-
----
-
-### 1) Install dependencies
-
-```bash
-npm run install:all
-```
-
-### 2) Configure environments
-
-Create server env from `apps/server/.env.example`:
-
-```bash
+```env
 PORT=5000
 CLIENT_URL=http://localhost:5173
-JWT_SECRET=replace-with-a-long-random-secret
+JWT_SECRET=replace-me
 JWT_EXPIRES_IN=7d
 MONGODB_URI=mongodb://localhost:27017/mood-room
 SPOTIFY_CLIENT_ID=replace-me
 SPOTIFY_CLIENT_SECRET=replace-me
 SPOTIFY_REDIRECT_URI=http://127.0.0.1:5000/api/auth/spotify/callback
 SPOTIFY_SCOPE=user-read-email user-read-private streaming user-modify-playback-state user-read-playback-state user-read-currently-playing
-OPENAI_API_KEY=replace-me
 ```
 
-For phone login on the same Wi-Fi, set `SPOTIFY_REDIRECT_URI` to your laptop LAN IP (example `http://192.168.1.23:5000/api/auth/spotify/callback`) and add that exact URI in your Spotify app dashboard redirect whitelist.
+### Client env
 
-Create client env from `apps/client/.env.example`:
+Create apps/client/.env.
 
-```bash
+```env
 VITE_API_URL=http://localhost:5000/api
 VITE_SOCKET_URL=http://localhost:5000
 VITE_PUBLIC_APP_URL=http://localhost:5173
 ```
 
-For phone testing on the same Wi-Fi, replace `localhost` with your laptop LAN IP in all three values (example `192.168.1.23`).
+## Local Development
 
-### 3) Start backend and frontend
-
-Backend:
+Install dependencies from repository root:
 
 ```bash
-npm run dev:server
+npm run install:all
 ```
 
-Frontend:
+Run backend (terminal 1):
 
 ```bash
-npm run dev -w apps/client
+npm run start:server
 ```
 
-For LAN/mobile access, run:
+Run frontend (terminal 2):
 
 ```bash
 npm run start:client
 ```
 
-### 4) Preflight checks
+Open:
 
-1. Ensure MongoDB is running before backend boot.
-2. Check API health: `GET http://localhost:5000/api/health`.
-3. Open client: `http://localhost:5173`.
+```text
+http://localhost:5173
+```
 
-## Notes on Authentication
+## Public Access with ngrok
 
-Registration requires Spotify completion before account activation.
-Returning users can still sign in with email/password (hybrid auth).
+This repo is configured for one public frontend tunnel, with Vite proxying /api and /socket.io to the backend.
+
+1. Install local ngrok dependency (once):
+
+```bash
+npm install -D ngrok
+```
+
+2. Add ngrok authtoken (once):
+
+```bash
+npx ngrok config add-authtoken <YOUR_TOKEN> --config "./ngrok.yml"
+```
+
+3. Run app:
+
+```bash
+npm run start:server
+npm run start:client
+```
+
+4. Start tunnel:
+
+```bash
+npx ngrok start --all --config "./ngrok.yml"
+```
+
+5. Sync env URLs from active tunnel:
+
+```bash
+npm run setup:public:env-only
+```
+
+6. In Spotify Dashboard, set Redirect URI exactly to:
+
+```text
+https://<your-ngrok-domain>/api/auth/spotify/callback
+```
+
+## Available Scripts (Root)
+
+- npm run install:all
+- npm run start:server
+- npm run start:client
+- npm run build:client
+- npm run setup:public
+- npm run setup:public:env-only
+
+## Troubleshooting
+
+- redirect_uri not matching configuration
+	- Ensure Spotify Redirect URI exactly matches SPOTIFY_REDIRECT_URI in apps/server/.env
+
+- Route not found on ngrok root
+	- Ensure ngrok forwards to frontend (port 5173), not backend
+
+- Blocked request host not allowed in Vite
+	- Ensure allowedHosts in apps/client/vite.config.js includes ngrok host patterns
+
+- ngrok ERR_NGROK_4018
+	- Verify account and set real authtoken in ngrok.yml
+
+## Security Notes
+
+- Do not commit real secrets in .env files
+- Rotate tokens if accidentally exposed
+
+## License
+
+ISC

@@ -59,6 +59,83 @@ body::after {
   isolation: isolate;
 }
 
+.route-screen {
+  min-height: 100%;
+}
+
+.top-appbar-shell {
+  transition: backdrop-filter 320ms var(--ease-smooth),
+    background-color 320ms var(--ease-smooth),
+    box-shadow 320ms var(--ease-smooth);
+}
+
+.app-nav-link {
+  position: relative;
+}
+
+.app-nav-link::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 0;
+  height: 2px;
+  background: linear-gradient(90deg, rgba(223, 142, 255, 0.95), rgba(0, 244, 254, 0.95));
+  border-radius: 999px;
+  transform: translateX(-50%);
+  transition: width 240ms var(--ease-smooth);
+}
+
+.app-nav-link:hover::after {
+  width: 100%;
+}
+
+.icon-action-btn {
+  position: relative;
+}
+
+.icon-action-btn::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(0, 244, 254, 0.2), transparent 70%);
+  opacity: 0;
+  transform: scale(0.75);
+  transition: opacity 220ms var(--ease-smooth), transform 220ms var(--ease-smooth);
+}
+
+.icon-action-btn:hover::before {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.bottom-nav-shell {
+  overflow: hidden;
+}
+
+.bottom-nav-tab .bottom-nav-pill {
+  position: absolute;
+  inset: auto 8px 6px;
+  height: 28px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(223, 142, 255, 0.2), rgba(0, 244, 254, 0.16));
+  opacity: 0;
+  transform: scale(0.85);
+  transition: opacity 220ms var(--ease-smooth), transform 220ms var(--ease-smooth);
+}
+
+.bottom-nav-tab.is-active .bottom-nav-pill {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.bottom-nav-tab .material-symbols-outlined,
+.bottom-nav-tab span:last-child {
+  position: relative;
+  z-index: 1;
+}
+
 .app-shell main > section,
 .app-shell main > div {
   opacity: 1;
@@ -175,6 +252,10 @@ select:focus {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .route-screen {
+    animation: route-shift-enter 420ms var(--ease-smooth);
+  }
+
   .app-shell {
     animation: page-enter 600ms var(--ease-smooth);
   }
@@ -214,6 +295,10 @@ select:focus {
 
 .music-room-page .music-room-controls button {
   min-height: 82px;
+}
+
+.track-swap-fade {
+  animation: track-swap-fade 260ms var(--ease-smooth);
 }
 
 .music-room-page .music-room-queue-actions input,
@@ -351,11 +436,39 @@ select:focus {
   }
 }
 
+@keyframes route-shift-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+    filter: blur(3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0);
+  }
+}
+
 @keyframes section-enter {
   from {
     opacity: 0;
     transform: translate3d(0, 18px, 0) scale(0.995);
     filter: blur(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes track-swap-fade {
+  from {
+    opacity: 0.35;
+    transform: translate3d(0, 6px, 0) scale(0.995);
+    filter: blur(2px);
   }
 
   to {

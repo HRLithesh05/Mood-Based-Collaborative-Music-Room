@@ -72,6 +72,119 @@ const fallbackTracksByMood = {
   },
 };
 
+const curatedSongsByMood = {
+  happy: [
+    "Happy - Pharrell Williams",
+    "Uptown Funk - Bruno Mars",
+    "Can't Stop the Feeling - Justin Timberlake",
+    "Good Time - Owl City",
+    "Best Day of My Life - American Authors",
+    "Shut Up and Dance - Walk The Moon",
+    "Sugar - Maroon 5",
+    "On Top of the World - Imagine Dragons",
+    "Walking on Sunshine - Katrina & The Waves",
+    "I Gotta Feeling - Black Eyed Peas",
+    "Dynamite - BTS",
+    "Senorita - Shawn Mendes",
+    "Levitating - Dua Lipa",
+    "Peaches - Justin Bieber",
+    "Love Nwantiti - CKay",
+    "Kala Chashma - Badshah",
+    "Gallan Goodiyan - DIl Dhadakne Do",
+    "Bom Diggy Diggy - Zack Knight",
+    "Ilahi - Arijit Singh",
+    "Kar Gayi Chull - Badshah",
+  ],
+  chill: [
+    "Sunset Lover - Petit Biscuit",
+    "Location - Khalid",
+    "Pink + White - Frank Ocean",
+    "Electric Feel - MGMT",
+    "Feels Like Summer - Childish Gambino",
+    "Yellow - Coldplay",
+    "Coffee - beabadoobee",
+    "Let Me Down Slowly - Alec Benjamin",
+    "Golden Hour - JVKE",
+    "Ocean Eyes - Billie Eilish",
+    "Kho Gaye Hum Kahan - Jasleen Royal",
+    "Kasoor - Prateek Kuhad",
+    "Alag Aasmaan - Anuv Jain",
+    "Cold Mess - Prateek Kuhad",
+    "Iktara - Amit Trivedi",
+    "Tum Se Hi - Mohit Chauhan",
+    "Raatan Lambiyan - Jubin Nautiyal",
+    "Hawayein - Arijit Singh",
+    "Dil Mere - The Local Train",
+    "Shaam - Amit Trivedi",
+  ],
+  sad: [
+    "Someone Like You - Adele",
+    "Let Her Go - Passenger",
+    "Fix You - Coldplay",
+    "All I Want - Kodaline",
+    "Happier - Olivia Rodrigo",
+    "Drivers License - Olivia Rodrigo",
+    "Stay With Me - Sam Smith",
+    "When I Was Your Man - Bruno Mars",
+    "Jealous - Labrinth",
+    "Another Love - Tom Odell",
+    "Channa Mereya - Arijit Singh",
+    "Agar Tum Saath Ho - Alka Yagnik",
+    "Tadap Tadap - KK",
+    "Phir Le Aaya Dil - Arijit Singh",
+    "Tujhe Bhula Diya - Mohit Chauhan",
+    "Kabira - Arijit Singh",
+    "Tune Jo Na Kaha - Mohit Chauhan",
+    "Kal Ho Naa Ho - Sonu Nigam",
+    "Hasi - Ami Mishra",
+    "Bhula Dena - Mustafa Zahid",
+  ],
+  hype: [
+    "SICKO MODE - Travis Scott",
+    "POWER - Kanye West",
+    "Turn Down for What - DJ Snake",
+    "Titanium - David Guetta",
+    "Animals - Martin Garrix",
+    "Levels - Avicii",
+    "Don't Let Me Down - Chainsmokers",
+    "Bangarang - Skrillex",
+    "Lose Yourself - Eminem",
+    "Stronger - Kanye West",
+    "Apna Time Aayega - Ranveer Singh",
+    "Malhari - Vishal Dadlani",
+    "Zinda - Siddharth Mahadevan",
+    "Kar Har Maidan Fateh - Sukhwinder Singh",
+    "Sultan - Sukhwinder Singh",
+    "Sher Aaya Sher - DIVINE",
+    "Kala Chashma - Amar Arshi",
+    "Bom Diggy Diggy - Zack Knight",
+    "DJ Waley Babu - Badshah",
+    "High Rated Gabru - Guru Randhawa",
+  ],
+  focused: [
+    "Experience - Ludovico Einaudi",
+    "Time - Hans Zimmer",
+    "River Flows in You - Yiruma",
+    "Cornfield Chase - Hans Zimmer",
+    "Nuvole Bianche - Ludovico Einaudi",
+    "Arrival of the Birds - The Cinematic Orchestra",
+    "Weightless - Marconi Union",
+    "Gymnopedie No 1 - Erik Satie",
+    "Clair de Lune - Debussy",
+    "Interstellar Theme - Hans Zimmer",
+    "Raabta Instrumental - Pritam",
+    "Tum Hi Ho Instrumental - Mithoon",
+    "Inception Time - Hans Zimmer",
+    "Study Beats Lofi - Lofi Girl",
+    "Deep Focus Playlist - Spotify",
+    "Peaceful Piano - Spotify",
+    "Ambient Study Music - Chillhop",
+    "Coding Mode Music - Lofi Fruits",
+    "Comptine d un autre ete - Yann Tiersen",
+    "Kiss the Rain - Yiruma",
+  ],
+};
+
 const MOOD_SIGNAL_TERMS = {
   happy: ["happy", "upbeat", "feel good", "party", "dance", "sunny", "joy"],
   chill: ["chill", "lofi", "calm", "ambient", "night", "soft", "relax"],
@@ -178,9 +291,9 @@ function trackSpotifyFailure(tracker, { status, reason } = {}) {
 
   const normalizedReason = String(reason || "").trim();
   if (
-    normalizedReason &&
-    !tracker.reasons.includes(normalizedReason) &&
-    tracker.reasons.length < 5
+    normalizedReason
+    && !tracker.reasons.includes(normalizedReason)
+    && tracker.reasons.length < 5
   ) {
     tracker.reasons.push(normalizedReason);
   }
@@ -212,6 +325,61 @@ function getEmergencyQueries(room) {
     "best songs 2026 hindi tamil telugu",
     "kpop latin arabic hits",
   ];
+}
+
+function getMoodKey(room) {
+  const raw = String(room?.vibe?.dominantMood || room?.theme || "chill").trim().toLowerCase();
+  const aliasMoodMap = {
+    study: "focused",
+    focus: "focused",
+  };
+  const normalizedMood = aliasMoodMap[raw] || raw;
+
+  if (curatedSongsByMood[normalizedMood]) {
+    return normalizedMood;
+  }
+
+  return "chill";
+}
+
+function rotateRows(rows, offset = 0) {
+  const list = Array.isArray(rows) ? rows : [];
+  if (!list.length) {
+    return [];
+  }
+
+  const safeOffset = ((Number(offset) || 0) % list.length + list.length) % list.length;
+  if (safeOffset === 0) {
+    return list.slice();
+  }
+
+  return [...list.slice(safeOffset), ...list.slice(0, safeOffset)];
+}
+
+function splitSongTrackAndArtist(songEntry) {
+  const value = String(songEntry || "").trim();
+  if (!value) {
+    return { track: "", artist: "" };
+  }
+
+  const [track, ...artistParts] = value.split(" - ");
+  return {
+    track: String(track || "").trim(),
+    artist: String(artistParts.join(" - ") || "").trim(),
+  };
+}
+
+function buildSpotifyTrackArtistQuery(songEntry) {
+  const { track, artist } = splitSongTrackAndArtist(songEntry);
+  if (!track) {
+    return "";
+  }
+
+  if (!artist) {
+    return track;
+  }
+
+  return `track:${track} artist:${artist}`;
 }
 
 function parseJsonObjectFromText(value) {
@@ -563,6 +731,52 @@ async function searchFirstSpotifyTrack({
 
     return null;
   }
+}
+
+async function fetchCuratedMoodTracks({
+  accessToken,
+  room,
+  excludeIds = new Set(),
+  desiredCount = 16,
+  failureTracker = null,
+}) {
+  const moodKey = getMoodKey(room);
+  const curatedSongs = curatedSongsByMood[moodKey] || curatedSongsByMood.chill;
+  const historyOffset = Array.isArray(room?.trackHistoryIds) ? room.trackHistoryIds.length : 0;
+  const rotated = rotateRows(curatedSongs, historyOffset);
+  const maxAttempts = Math.min(rotated.length, Math.max(Number(desiredCount) * 3, 12));
+
+  const discovered = [];
+  const localExcludeIds = new Set(excludeIds);
+
+  for (const songEntry of rotated.slice(0, maxAttempts)) {
+    const query = buildSpotifyTrackArtistQuery(songEntry);
+    if (!query) {
+      continue;
+    }
+
+    const result = await searchFirstSpotifyTrack({
+      accessToken,
+      query,
+      excludeIds: localExcludeIds,
+      includeMeta: true,
+      failureTracker,
+    });
+
+    const track = result?.track || null;
+    if (!track?.id || !isPlayableTrack(track) || localExcludeIds.has(track.id)) {
+      continue;
+    }
+
+    localExcludeIds.add(track.id);
+    discovered.push(track);
+
+    if (discovered.length >= desiredCount) {
+      break;
+    }
+  }
+
+  return discovered;
 }
 
 async function searchMoodTracks({
@@ -1401,266 +1615,23 @@ router.get("/:roomId/current-track", async (req, res) => {
     return res.status(404).json({ ok: false, message: "Room not found" });
   }
 
-  const tokenResolution = await resolveUsableHostAccessToken(room, req.user?.sub);
-  const accessToken = tokenResolution.accessToken;
-  if (!accessToken) {
-    logSpotifyRouteWarning({
-      route: "current-track",
-      roomId: room.id,
-      actorUserId: req.user?.sub,
-      stage: "token-resolution",
-      reason: tokenResolution.reason,
-      status: tokenResolution.status,
-      source: tokenResolution.source,
-    });
+  const publicRoom = toPublicRoom(room);
+  const currentTrack = publicRoom?.playback?.currentTrack || null;
 
-    return res.status(409).json({
-      ok: false,
-      message: "Host Spotify session missing. Ask the host to reconnect Spotify.",
-      debug: buildSafeSpotifyDebug({
-        route: "current-track",
-        stage: "token-resolution",
-        reason: tokenResolution.reason,
-        status: tokenResolution.status,
-        source: tokenResolution.source,
-      }),
-    });
-  }
-
-  const genres = pickGenres(room);
-  const dominantMood = room?.vibe?.dominantMood || "chill";
-  const existingIds = new Set([
-    ...(room.queue || []).map((track) => track?.id).filter(Boolean),
-    ...(room.trackHistoryIds || []).filter(Boolean),
-  ]);
-
-  async function runSearch(includeLimit) {
-    const params = new URLSearchParams({
-      q: genres.join(" "),
-      type: "track",
-      market: "US",
-    });
-
-    if (includeLimit) {
-      params.set("limit", "20");
-    }
-
-    return fetch(`https://api.spotify.com/v1/search?${params.toString()}`, {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-    });
-  }
-
-  try {
-    let response = await runSearch(true);
-
-    if (response.status === 400) {
-      const initialDetail = await response.text();
-      if (initialDetail.toLowerCase().includes("invalid limit")) {
-        response = await runSearch(false);
-      } else {
-        logSpotifyRouteWarning({
-          route: "current-track",
-          roomId: room.id,
-          actorUserId: req.user?.sub,
-          stage: "primary-search",
-          reason: "spotify-search-failed",
-          status: response.status,
-          source: tokenResolution.source,
-        });
-        return res.status(502).json({
-          ok: false,
-          message: `Spotify search failed: ${initialDetail}`,
-          debug: buildSafeSpotifyDebug({
-            route: "current-track",
-            stage: "primary-search",
-            reason: "spotify-search-failed",
-            status: response.status,
-            source: tokenResolution.source,
-          }),
-        });
-      }
-    }
-
-    if (response.status === 401) {
-      logSpotifyRouteWarning({
-        route: "current-track",
-        roomId: room.id,
-        actorUserId: req.user?.sub,
-        stage: "primary-search",
-        reason: "spotify-auth-expired",
-        status: response.status,
-        source: tokenResolution.source,
-      });
-      return res.status(401).json({
-        ok: false,
-        message: "Spotify access token expired. Please sign in again.",
-        debug: buildSafeSpotifyDebug({
-          route: "current-track",
-          stage: "primary-search",
-          reason: "spotify-auth-expired",
-          status: response.status,
-          source: tokenResolution.source,
-        }),
-      });
-    }
-
-    let tracks = [];
-
-    if (!response.ok) {
-      const detail = await response.text();
-      const emergencyParams = new URLSearchParams({
-        q: getEmergencyQueries(room).join(" "),
-        type: "track",
-        market: "US",
-        limit: "20",
-      });
-      const emergencyResponse = await fetch(
-        `https://api.spotify.com/v1/search?${emergencyParams.toString()}`,
-        {
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-          },
-        },
-      );
-
-      if (emergencyResponse.ok) {
-        const emergencyPayload = await emergencyResponse.json();
-        tracks = emergencyPayload?.tracks?.items || [];
-      } else {
-        logSpotifyRouteWarning({
-          route: "current-track",
-          roomId: room.id,
-          actorUserId: req.user?.sub,
-          stage: "emergency-search",
-          reason: "spotify-search-failed",
-          status: emergencyResponse.status,
-          source: tokenResolution.source,
-        });
-        return res.status(200).json({
-          ok: true,
-          roomVibe: room.vibe,
-          track: fallbackTracksByMood[dominantMood] || fallbackTracksByMood.chill,
-          hasPreview: false,
-          fallback: true,
-          warning: `Spotify search failed: ${detail}`,
-          debug: buildSafeSpotifyDebug({
-            route: "current-track",
-            stage: "emergency-search",
-            reason: "spotify-search-failed",
-            status: emergencyResponse.status,
-            source: tokenResolution.source,
-          }),
-        });
-      }
-    } else {
-      const payload = await response.json();
-      tracks = payload?.tracks?.items || [];
-    }
-
-    if (tracks.length === 0) {
-      return res.status(200).json({
-        ok: true,
-        roomVibe: room.vibe,
-        track: fallbackTracksByMood[dominantMood] || fallbackTracksByMood.chill,
-        hasPreview: false,
-        fallback: true,
-        warning: "No tracks found for current room vibe",
-      });
-    }
-
-    const uniqueTracks = tracks
-      .map(mapTrack)
-      .filter((candidate) => candidate?.id && !existingIds.has(candidate.id));
-
-    const previewTrack = uniqueTracks.find((candidate) => candidate.previewUrl);
-    const selectedTrack = previewTrack || uniqueTracks[0] || null;
-
-    if (!selectedTrack) {
-      const current = toPublicRoom(room).playback.currentTrack;
-      if (current?.id) {
-        return res.status(200).json({
-          ok: true,
-          roomVibe: room.vibe,
-          room: toPublicRoom(room),
-          track: current,
-          hasPreview: Boolean(current.previewUrl),
-          warning: "No new unique tracks available from Spotify right now.",
-        });
-      }
-
-      const fallbackTrack = pickFallbackTrack(room, existingIds);
-      if (!fallbackTrack) {
-        return res.status(409).json({
-          ok: false,
-          message: "No fresh track available right now. Try again later.",
-          debug: buildSafeSpotifyDebug({
-            route: "current-track",
-            stage: "final-selection",
-            reason: "no-fresh-track",
-            status: 409,
-            source: tokenResolution.source,
-          }),
-        });
-      }
-
-      const roomAfterFallback = addTrackToQueue({
-        roomId: room.id,
-        track: fallbackTrack,
-      });
-
-      emitRoomState(req, roomAfterFallback, "queue-track-added");
-      return res.status(200).json({
-        ok: true,
-        roomVibe: roomAfterFallback.vibe,
-        room: toPublicRoom(roomAfterFallback),
-        track: fallbackTrack,
-        hasPreview: Boolean(fallbackTrack.previewUrl),
-        fallback: true,
-      });
-    }
-
-    const roomAfterQueue = addTrackToQueue({
-      roomId: room.id,
-      track: selectedTrack,
-    });
-
-    emitRoomState(req, roomAfterQueue, "queue-track-added");
-
-    return res.status(200).json({
-      ok: true,
-      roomVibe: roomAfterQueue.vibe,
-      room: toPublicRoom(roomAfterQueue),
-      track: selectedTrack,
-      hasPreview: Boolean(selectedTrack.previewUrl),
-    });
-  } catch {
-    logSpotifyRouteWarning({
-      route: "current-track",
-      roomId: room.id,
-      actorUserId: req.user?.sub,
-      stage: "search-catch",
-      reason: "spotify-search-network-failed",
-      status: 0,
-      source: tokenResolution.source,
-    });
-    return res.status(200).json({
-      ok: true,
-      roomVibe: room.vibe,
-      track: fallbackTracksByMood[dominantMood] || fallbackTracksByMood.chill,
-      hasPreview: false,
-      fallback: true,
-      warning: "Unable to fetch Spotify track",
-      debug: buildSafeSpotifyDebug({
-        route: "current-track",
-        stage: "search-catch",
-        reason: "spotify-search-network-failed",
-        status: 0,
-        source: tokenResolution.source,
-      }),
-    });
-  }
+  return res.status(200).json({
+    ok: true,
+    roomVibe: publicRoom?.vibe || room?.vibe || null,
+    room: publicRoom,
+    track: currentTrack,
+    hasPreview: Boolean(currentTrack?.previewUrl),
+    isPlaying: Boolean(publicRoom?.playback?.isPlaying),
+    progress: Number(publicRoom?.playback?.positionMs) || 0,
+    duration:
+      Number(publicRoom?.playback?.durationMs)
+      || Number(currentTrack?.durationMs)
+      || 0,
+    source: "room-state",
+  });
 });
 
 router.post("/:roomId/queue/add", async (req, res) => {
@@ -1735,6 +1706,13 @@ router.post("/:roomId/queue/add", async (req, res) => {
   );
 
   async function buildCandidates(excludeIds, useEmergency = false) {
+    const curatedCandidates = await fetchCuratedMoodTracks({
+      accessToken,
+      room,
+      excludeIds,
+      desiredCount: Math.max(16, requestedCount * 4),
+      failureTracker: spotifyFailures,
+    });
     const searchCandidates = await searchMoodTracks({
       accessToken,
       queries: useEmergency ? emergencyQueries : primaryQueries,
@@ -1748,7 +1726,11 @@ router.post("/:roomId/queue/add", async (req, res) => {
       failureTracker: spotifyFailures,
     });
 
-    const deduped = dedupeTracksById([...searchCandidates, ...recommendationCandidates]);
+    const deduped = dedupeTracksById([
+      ...curatedCandidates,
+      ...searchCandidates,
+      ...recommendationCandidates,
+    ]);
     const playable = deduped.filter((track) => isPlayableTrack(track));
     queueCandidateStats.total += deduped.length;
     queueCandidateStats.playable += playable.length;
@@ -1764,6 +1746,18 @@ router.post("/:roomId/queue/add", async (req, res) => {
   const candidateCache = new Map();
 
   const ladderStages = [
+    {
+      key: "curated-fresh",
+      label: "curated-fresh",
+      excludeIds: freshExcludeIds,
+      source: "curated",
+    },
+    {
+      key: "curated-queue",
+      label: "curated-queue",
+      excludeIds: noRepeatIds,
+      source: "curated",
+    },
     {
       key: "fresh-primary",
       label: "fresh-primary",
@@ -1792,8 +1786,21 @@ router.post("/:roomId/queue/add", async (req, res) => {
 
   async function getCachedCandidates(stage) {
     if (!candidateCache.has(stage.key)) {
-      const discovered = await buildCandidates(stage.excludeIds, stage.useEmergency);
+      const discovered = stage.source === "curated"
+        ? await fetchCuratedMoodTracks({
+          accessToken,
+          room,
+          excludeIds: stage.excludeIds,
+          desiredCount: Math.max(18, requestedCount * 5),
+          failureTracker: spotifyFailures,
+        })
+        : await buildCandidates(stage.excludeIds, stage.useEmergency);
       candidateCache.set(stage.key, discovered);
+
+      if (stage.source === "curated") {
+        queueCandidateStats.total += discovered.length;
+        queueCandidateStats.playable += discovered.filter((track) => isPlayableTrack(track)).length;
+      }
     }
 
     return candidateCache.get(stage.key) || [];
@@ -1827,12 +1834,18 @@ router.post("/:roomId/queue/add", async (req, res) => {
         continue;
       }
 
-      const ranked = rankQueueCandidates(candidatePool, roomAfterQueue, {
-        strategy,
-        selectedLanguageCounts,
-      });
+      let best = null;
+      if (stage.source === "curated") {
+        best = candidatePool[0] || null;
+      } else {
+        const ranked = rankQueueCandidates(candidatePool, roomAfterQueue, {
+          strategy,
+          selectedLanguageCounts,
+        });
 
-      const best = ranked[0]?.track || null;
+        best = ranked[0]?.track || null;
+      }
+
       if (best?.id) {
         safeTrack = best;
         selectedStage = stage.label;
@@ -1980,6 +1993,7 @@ router.post("/:roomId/queue/add-search", async (req, res) => {
   }
 
   const spotifyFailures = createSpotifyFailureTracker();
+  const normalizedQuery = buildSpotifyTrackArtistQuery(parsed.data.query) || parsed.data.query;
 
   const existingIds = new Set([
     ...(room.queue || []).map((track) => track?.id).filter(Boolean),
@@ -1987,7 +2001,7 @@ router.post("/:roomId/queue/add-search", async (req, res) => {
   ]);
   const searchResult = await searchFirstSpotifyTrack({
     accessToken,
-    query: parsed.data.query,
+    query: normalizedQuery,
     excludeIds: existingIds,
     includeMeta: true,
     failureTracker: spotifyFailures,

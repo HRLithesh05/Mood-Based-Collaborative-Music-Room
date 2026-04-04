@@ -45,7 +45,7 @@ export default function LandingPage() {
               The Soundtrack to Your Group&apos;s Mood
             </h1>
             <p className="text-lg md:text-xl text-on-surface-variant max-w-2xl mx-auto mb-12 font-medium">
-              Mood Room uses AI to sense the collective energy of your space and curate the perfect auditory landscape in real-time.
+              MusicRoom uses AI to sense the collective energy of your space and curate the perfect auditory landscape in real-time.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-6">
               <button
@@ -140,7 +140,7 @@ export default function LandingPage() {
                 <span className="text-secondary font-headline font-bold tracking-widest uppercase text-xs mb-4 block">AI Intelligence</span>
                 <h3 className="text-4xl font-headline font-extrabold mb-6">AI-Powered Vibe Detection</h3>
                 <p className="text-on-surface-variant text-lg max-w-lg">
-                  Mood Room analyzes social cues and mood signals to suggest the best sonic backdrop without lifting a finger.
+                  MusicRoom analyzes social cues and mood signals to suggest the best sonic backdrop without lifting a finger.
                 </p>
               </div>
               <div className="mt-8 flex items-end gap-1 h-24">
@@ -176,7 +176,7 @@ export default function LandingPage() {
       <footer className="py-20 bg-surface-container-lowest px-6">
         <div className="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-12 border-t border-outline-variant/10 pt-16">
           <div className="col-span-2 md:col-span-1">
-            <span className="text-2xl font-black text-white font-headline mb-6 block">Mood Room</span>
+            <span className="text-2xl font-black text-white font-headline mb-6 block">MusicRoom</span>
             <p className="text-on-surface-variant text-sm">Elevating every moment through collective sound.</p>
           </div>
           <div>
