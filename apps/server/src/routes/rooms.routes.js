@@ -7,6 +7,7 @@ import {
   joinRoom,
   leaveRoom,
   toPublicRoom,
+  updateRoomSettings,
 } from "../data/store.js";
 import { ensureFreshSpotifySessionForUser } from "../utils/spotify.js";
 
@@ -27,8 +28,15 @@ const leaveSchema = z.object({
   userName: z.string().min(2).max(40).optional(),
 });
 
+const settingsSchema = z.object({
+  name: z.string().min(2).max(80).optional(),
+  theme: z.enum(["chill", "hype", "study"]).optional(),
+}).refine((value) => typeof value.name !== "undefined" || typeof value.theme !== "undefined", {
+  message: "At least one setting is required",
+});
+
 function getActorName(req) {
-  return req.user?.displayName || "guest";
+  return req.user?.displayName || "listener";
 }
 
 router.post("/", async (req, res) => {
@@ -84,9 +92,12 @@ router.post("/join", (req, res) => {
     return res.status(400).json({ ok: false, errors: parsed.error.flatten() });
   }
 
+  const requestedName = String(parsed.data.userName || "").trim();
+  const actorName = requestedName || getActorName(req);
+
   const room = joinRoom({
     ...parsed.data,
-    userName: getActorName(req),
+    userName: actorName,
   });
 
   if (!room) {
@@ -140,6 +151,40 @@ router.post("/:roomId/leave", (req, res) => {
     io.to(room.id).emit(SOCKET_EVENTS.ROOM_STATE, {
       room: publicRoom,
       reason: "room-left",
+    });
+  }
+
+  return res.status(200).json({ ok: true, room: publicRoom });
+});
+
+router.patch("/:roomId/settings", (req, res) => {
+  const parsed = settingsSchema.safeParse(req.body || {});
+
+  if (!parsed.success) {
+    return res.status(400).json({ ok: false, errors: parsed.error.flatten() });
+  }
+
+  const { room, error } = updateRoomSettings({
+    roomId: req.params.roomId,
+    actorUserId: req.user?.sub,
+    ...parsed.data,
+  });
+
+  if (error === "Room not found") {
+    return res.status(404).json({ ok: false, message: error });
+  }
+
+  if (error) {
+    return res.status(403).json({ ok: false, message: error });
+  }
+
+  const publicRoom = toPublicRoom(room);
+  const io = req.app.locals.io;
+
+  if (io) {
+    io.to(room.id).emit(SOCKET_EVENTS.ROOM_STATE, {
+      room: publicRoom,
+      reason: "room-settings-updated",
     });
   }
 

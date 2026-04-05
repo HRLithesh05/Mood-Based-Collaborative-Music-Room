@@ -5,7 +5,7 @@ import { BottomNavBar, QRCodeModal, TopAppBar } from "../components/shared";
 import { createGuestSession, createRoom, joinRoom } from "../lib/api";
 import { getSpotifyLoginUrl, isAuthenticated, readAuthUser } from "../lib/auth";
 import { resolvePublicAppOrigin } from "../lib/runtime";
-import { saveSession } from "../lib/session";
+import { savePendingJoin, saveSession } from "../lib/session";
 
 function normalizeRoomCode(value) {
   return String(value || "")
@@ -49,6 +49,7 @@ export default function JoinCreatePage() {
 
   const [roomName, setRoomName] = useState("");
   const [theme, setTheme] = useState("hype");
+  const [joinName, setJoinName] = useState("");
   const [joinCode, setJoinCode] = useState("");
   const [error, setError] = useState("");
   const [createLoading, setCreateLoading] = useState(false);
@@ -97,10 +98,27 @@ export default function JoinCreatePage() {
     if (queryCode.length === 6) {
       setJoinCode(queryCode);
     }
+
   }, [searchParams]);
 
+  useEffect(() => {
+    const normalizedAuthName = String(authUser?.displayName || "").trim().toLowerCase();
+    if (
+      !joinName.trim()
+      && authUser?.displayName
+      && normalizedAuthName
+      && normalizedAuthName !== "guest"
+      && normalizedAuthName !== "listener"
+    ) {
+      setJoinName(String(authUser.displayName).trim());
+    }
+  }, [authUser, joinName]);
+
   const ensureGuestAuth = async (displayName) => {
-    const nextName = String(displayName || "Guest").trim();
+    const nextName = String(displayName || "").trim();
+    if (nextName.length < 2) {
+      throw new Error("Please enter your name before joining");
+    }
     const current = readAuthUser();
 
     if (isAuthenticated() && current && !current.isGuest) {
@@ -117,7 +135,7 @@ export default function JoinCreatePage() {
       return current;
     }
 
-    const response = await createGuestSession(nextName || "Guest");
+    const response = await createGuestSession(nextName);
     setAuthUser(response?.user || readAuthUser());
     return response?.user || null;
   };
@@ -201,6 +219,12 @@ export default function JoinCreatePage() {
   const handleJoin = async () => {
     setError("");
 
+    const normalizedJoinName = String(joinName || "").trim();
+    if (normalizedJoinName.length < 2) {
+      setError("Please enter your name before joining");
+      return;
+    }
+
     if (joinCode.length !== 6) {
       setError("Please enter a valid 6-character room code");
       return;
@@ -209,9 +233,9 @@ export default function JoinCreatePage() {
     setJoinLoading(true);
 
     try {
-      let joinedUserName = authUser?.displayName || "Guest";
+      let joinedUserName = normalizedJoinName;
       if (!isAuthenticated() || authUser?.isGuest) {
-        const guestUser = await ensureGuestAuth(joinedUserName);
+        const guestUser = await ensureGuestAuth(normalizedJoinName);
         joinedUserName = guestUser?.displayName || joinedUserName;
       }
 
@@ -234,13 +258,48 @@ export default function JoinCreatePage() {
     }
   };
 
+  const handleMoodFirstJoin = async () => {
+    setError("");
+
+    const normalizedJoinName = String(joinName || "").trim();
+    if (normalizedJoinName.length < 2) {
+      setError("Please enter your name before selecting mood");
+      return;
+    }
+
+    const normalizedCode = normalizeRoomCode(joinCode);
+    if (normalizedCode.length !== 6) {
+      setError("Please enter a valid 6-character room code");
+      return;
+    }
+
+    setJoinLoading(true);
+
+    try {
+      if (!isAuthenticated() || authUser?.isGuest) {
+        await ensureGuestAuth(normalizedJoinName);
+      }
+
+      savePendingJoin({
+        roomCode: normalizedCode,
+        userName: normalizedJoinName,
+      });
+
+      navigate("/mood-selection?mode=prejoin");
+    } catch (err) {
+      setError(err?.response?.data?.message || "Could not prepare mood selection");
+    } finally {
+      setJoinLoading(false);
+    }
+  };
+
   return (
     <div className="app-shell join-create-page bg-background text-on-surface font-body selection:bg-primary/30 min-h-screen">
       <TopAppBar
         navItems={[
           { label: "Home", to: "/" },
-          { label: "My Rooms", to: "/join-create" },
-          { label: "Mood Settings", to: "/join-create" },
+          { label: "My Rooms", to: "/my-rooms" },
+          { label: "Explore", to: "/join-create" },
         ]}
         onQRClick={() => setShowQRModal(true)}
         onProfileClick={() => navigate("/login")}
@@ -349,10 +408,23 @@ export default function JoinCreatePage() {
 
             <div className="flex-grow flex flex-col justify-center">
               <p className="text-on-surface-variant mb-8 font-body leading-relaxed">
-                Scanning for active pulses... Enter the 6-digit access code shared by your host to sync your stream.
+                Enter your name, add the 6-character room code, then set your mood before joining to get better song matches from the first track.
               </p>
 
               <div className="space-y-8">
+                <div className="group">
+                  <label className="block text-xs font-label uppercase tracking-widest text-on-surface-variant mb-3">
+                    Your Name
+                  </label>
+                  <input
+                    type="text"
+                    value={joinName}
+                    onChange={(e) => setJoinName(e.target.value.slice(0, 40))}
+                    className="w-full bg-surface-container-highest border-0 border-b-2 border-transparent focus:border-secondary focus:ring-0 text-xl font-headline font-semibold py-4 px-0 transition-all placeholder:text-outline/20"
+                    placeholder="Aarav"
+                  />
+                </div>
+
                 <div className="group">
                   <label className="block text-xs font-label uppercase tracking-widest text-on-surface-variant mb-3">
                     Room Code
@@ -380,11 +452,19 @@ export default function JoinCreatePage() {
                 )}
 
                 <button
-                  onClick={handleJoin}
-                  disabled={joinLoading || joinCode.length !== 6}
-                  className="w-full bg-surface-container-highest text-secondary border border-secondary/30 font-headline font-bold py-5 rounded-full text-lg hover:bg-secondary/10 hover:scale-[1.02] active:scale-95 transition-all uppercase tracking-widest disabled:opacity-50 disabled:cursor-not-allowed"
+                  onClick={handleMoodFirstJoin}
+                  disabled={joinLoading || joinCode.length !== 6 || String(joinName || "").trim().length < 2}
+                  className="w-full bg-gradient-to-r from-secondary to-secondary-dim text-on-secondary border border-secondary/40 font-headline font-bold py-5 rounded-full text-lg hover:scale-[1.02] active:scale-95 transition-all uppercase tracking-widest disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {joinLoading ? "Joining..." : "Join Pulse"}
+                  {joinLoading ? "Preparing..." : "Choose Mood Then Join"}
+                </button>
+
+                <button
+                  onClick={handleJoin}
+                  disabled={joinLoading || joinCode.length !== 6 || String(joinName || "").trim().length < 2}
+                  className="w-full bg-surface-container-highest text-secondary border border-secondary/30 font-headline font-bold py-4 rounded-full text-sm hover:bg-secondary/10 hover:scale-[1.01] active:scale-95 transition-all uppercase tracking-widest disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {joinLoading ? "Joining..." : "Quick Join (Skip Mood Step)"}
                 </button>
               </div>
             </div>

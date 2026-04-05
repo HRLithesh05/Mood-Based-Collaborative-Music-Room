@@ -6,17 +6,19 @@ import {
   addTrackToRoomQueue,
   addTrackToRoomQueueByLink,
   addTrackToRoomQueueByQuery,
-  leaveRoom,
   pauseRoom,
   playNextRoomTrack,
   playRoom,
   registerHostDevice,
+  removeTrackFromRoomQueue,
   setRoomVolume,
   voteRoomTrack,
 } from "../lib/api";
+import { getSpotifyLoginUrl } from "../lib/auth";
+import { MOOD_META, normalizeMoodValue } from "../lib/moods";
 import { resolvePublicAppOrigin } from "../lib/runtime";
-import { clearSession, readSession } from "../lib/session";
-import { readAuthUser } from "../lib/auth";
+import { clearSession, readSession, saveSession } from "../lib/session";
+import musicRoomFallbackImage from "../assets/hero.png";
 
 const avatarPool = [
   "https://lh3.googleusercontent.com/aida-public/AB6AXuABe19ZUfnj5s3Thb9rs-zANHcYIoLINynyolejcvQ-YTJ9S4MCeX1OWjOk-f0I8OYxmm5XbZ3bk1LESDl9JleWG5gQ9YGoim3f2PmYMrPPcujwYDn4oKmNXAxAtOaMtEWYmGuud4zqfYHTrGUdeDbJVo4KKdC30dlJByEXyFeaCH_mpKSNKeqU1ihBJ_PGci7XcsGoEIuuWLMa-QyGY82hArfMUbScKo_-TE4sDpLFfXOnxQg8AWFrzcSx14C1KgF0XyjCL_lpYFU",
@@ -24,13 +26,7 @@ const avatarPool = [
   "https://lh3.googleusercontent.com/aida-public/AB6AXuACDZUGTYEt3wH4Ccs2ajlB6ZOTTNq5kfTQwmd8959YgLvHsF9nE0_qop6YxiuvFBl1Zde56yLyTGLH8QPFYD_2N8Po9e0--ZQP5a5tgURxAqvp-zPQBBY1aZPN7ksyLYVaeQXrdZfzZbttSZ88k9lx4ALCfaf_vTEo0T8YoAUJ-UM_97w_vDKAnegHjlxs3ho-Kd5FeSp251puMdpsopC7NR3WiipIS5-wTsTa-jfrFDw-6HGidaZwOy5__XriBn6ul3uwGxKO9vE",
 ];
 
-const moodMeta = {
-  happy: { emoji: "😊", color: "text-primary", icon: "sentiment_satisfied" },
-  chill: { emoji: "😌", color: "text-secondary", icon: "auto_awesome" },
-  sad: { emoji: "🌊", color: "text-tertiary", icon: "favorite" },
-  hype: { emoji: "🔥", color: "text-error", icon: "bolt" },
-  focused: { emoji: "🧠", color: "text-white", icon: "psychology" },
-};
+const DEFAULT_TRACK_IMAGE = musicRoomFallbackImage;
 
 function formatTime(ms) {
   const safeMs = Math.max(0, Number(ms) || 0);
@@ -42,30 +38,71 @@ function formatTime(ms) {
 
 function getTrackImage(track) {
   return (
-    track?.albumArt ||
     track?.albumImage ||
     track?.album?.images?.[0]?.url ||
-    "https://via.placeholder.com/600x600?text=Mood+Room"
+    DEFAULT_TRACK_IMAGE
   );
 }
 
-function normalizeMoodValue(value) {
-  if (typeof value === "string") {
-    return value.trim().toLowerCase();
+function handleTrackImageError(event) {
+  if (!event?.currentTarget) {
+    return;
   }
 
-  if (value && typeof value === "object") {
-    const candidate = value.mood || value.value || value.label || "";
-    return String(candidate).trim().toLowerCase();
+  const element = event.currentTarget;
+  if (element.src === DEFAULT_TRACK_IMAGE) {
+    return;
   }
 
-  return "";
+  element.src = DEFAULT_TRACK_IMAGE;
+}
+
+const MOOD_ADD_BUTTON_STYLES = {
+  happy: "bg-gradient-to-r from-amber-400 to-yellow-300 text-black border-yellow-200/80 shadow-[0_0_24px_rgba(251,191,36,0.35)]",
+  chill: "bg-gradient-to-r from-sky-500 to-cyan-400 text-slate-950 border-cyan-200/70 shadow-[0_0_24px_rgba(56,189,248,0.35)]",
+  sad: "bg-gradient-to-r from-indigo-500 to-blue-500 text-white border-blue-200/50 shadow-[0_0_24px_rgba(99,102,241,0.32)]",
+  hype: "bg-gradient-to-r from-rose-500 to-orange-500 text-white border-orange-200/60 shadow-[0_0_24px_rgba(244,63,94,0.36)]",
+  focused: "bg-gradient-to-r from-slate-500 to-zinc-400 text-white border-zinc-200/40 shadow-[0_0_24px_rgba(161,161,170,0.28)]",
+  romantic: "bg-gradient-to-r from-pink-500 to-fuchsia-500 text-white border-fuchsia-200/60 shadow-[0_0_24px_rgba(217,70,239,0.34)]",
+  nostalgic: "bg-gradient-to-r from-teal-500 to-emerald-400 text-slate-950 border-emerald-200/70 shadow-[0_0_24px_rgba(16,185,129,0.34)]",
+  angry: "bg-gradient-to-r from-red-600 to-red-500 text-white border-red-200/45 shadow-[0_0_24px_rgba(239,68,68,0.36)]",
+};
+
+const SEARCH_ADD_COOLDOWN_SECONDS = 4;
+
+function isHostSpotifyMissingMessage(message) {
+  return /host spotify session missing/i.test(String(message || ""));
+}
+
+function isSpotifyRateLimitError(error) {
+  const status = Number(error?.response?.status || 0);
+  if (status === 429) {
+    return true;
+  }
+
+  const reason = String(error?.response?.data?.debug?.reason || "").toLowerCase();
+  const message = String(error?.response?.data?.message || error?.message || "").toLowerCase();
+  return reason.includes("rate") || message.includes("rate limit") || message.includes("too many requests");
+}
+
+function isTriLanguageRetryableError(error) {
+  const reason = String(error?.response?.data?.reason || "").toLowerCase();
+  if (reason === "tri-language-incomplete") {
+    return true;
+  }
+
+  return isSpotifyRateLimitError(error);
+}
+
+function waitForMs(ms) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, Math.max(0, Number(ms) || 0));
+  });
 }
 
 export default function MusicRoomPage() {
   const { roomId } = useParams();
   const navigate = useNavigate();
-  const session = readSession();
   const publicOrigin = resolvePublicAppOrigin();
 
   const { room, queue, participants, currentTrack: roomCurrentTrack, isHost, loading, error } = useRoomState(roomId);
@@ -78,18 +115,37 @@ export default function MusicRoomPage() {
   const [showQRModal, setShowQRModal] = useState(false);
   const [showAddTrackModal, setShowAddTrackModal] = useState(false);
   const [addTrackMode, setAddTrackMode] = useState("mood");
+  const [moodAddVariant, setMoodAddVariant] = useState("single");
   const [addTrackInput, setAddTrackInput] = useState("");
   const [addTrackLoading, setAddTrackLoading] = useState(false);
+  const [searchAddCooldown, setSearchAddCooldown] = useState(0);
+  const [playbackActionLoading, setPlaybackActionLoading] = useState(false);
+  const [showTrackTransition, setShowTrackTransition] = useState(false);
+  const [trackTransitionText, setTrackTransitionText] = useState("Switching tracks...");
+  const [removingTrackIds, setRemovingTrackIds] = useState({});
   const [localError, setLocalError] = useState("");
   const [userVotes, setUserVotes] = useState({});
+  const [spotifyReconnectNotice, setSpotifyReconnectNotice] = useState("");
+
+  const spotifyLoginUrl = getSpotifyLoginUrl();
 
   const deviceIdRef = useRef(null);
   const volumeTimeoutRef = useRef(null);
   const progressTickerRef = useRef(null);
   const optimisticTrackTimeoutRef = useRef(null);
+  const trackTransitionTimeoutRef = useRef(null);
   const autoSeedRoomRef = useRef("");
+  const autoAdvanceRef = useRef({
+    inFlight: false,
+    lastTrackId: "",
+    lastAttemptAt: 0,
+  });
 
   const displayTrack = optimisticTrack || roomCurrentTrack || room?.playback?.currentTrack || queue?.[0] || null;
+  const reconnectNeeded = Boolean(
+    spotifyReconnectNotice || isHostSpotifyMissingMessage(localError),
+  );
+  const spotifyStatusText = reconnectNeeded ? "Reconnect Needed" : "Connected";
   const displayQueue = useMemo(() => {
     const activeTrackId = String(displayTrack?.id || "");
     return (queue || []).filter((track) => String(track?.id || "") !== activeTrackId);
@@ -98,15 +154,41 @@ export default function MusicRoomPage() {
   const participantRows = useMemo(() => {
     const names = Array.isArray(participants) ? participants : [];
     return names.map((name, index) => {
+      const normalizedName = String(name || "").trim();
+      const safeName = ["guest", "listener"].includes(normalizedName.toLowerCase())
+        ? "Listener"
+        : normalizedName || "Listener";
       const mood = normalizeMoodValue(room?.moodsByUser?.[name]?.mood) || "chill";
       return {
-        name,
+        name: safeName,
         mood,
         avatar: avatarPool[index % avatarPool.length],
-        isHost: name === room?.hostUser,
+        isHost: normalizedName === room?.hostUser,
       };
     });
   }, [participants, room]);
+
+  useEffect(() => {
+    if (!room?.id) {
+      return;
+    }
+
+    const currentSession = readSession() || {};
+    const previousRoomId = String(currentSession?.roomId || "").trim();
+    const nextRoomId = String(room.id || "").trim();
+    const nextRoomCode = String(room?.code || currentSession?.roomCode || "").trim();
+    const nextUserName = String(currentSession?.userName || "listener").trim() || "listener";
+
+    if (previousRoomId === nextRoomId && String(currentSession?.roomCode || "") === nextRoomCode) {
+      return;
+    }
+
+    saveSession({
+      roomId: nextRoomId,
+      roomCode: nextRoomCode,
+      userName: nextUserName,
+    });
+  }, [room?.id, room?.code]);
 
   useEffect(() => {
     if (typeof room?.playback?.isPlaying === "boolean") {
@@ -180,7 +262,37 @@ export default function MusicRoomPage() {
       if (optimisticTrackTimeoutRef.current) {
         clearTimeout(optimisticTrackTimeoutRef.current);
       }
+
+      if (trackTransitionTimeoutRef.current) {
+        clearTimeout(trackTransitionTimeoutRef.current);
+      }
     };
+  }, []);
+
+  useEffect(() => {
+    if (searchAddCooldown <= 0) {
+      return undefined;
+    }
+
+    const timer = setTimeout(() => {
+      setSearchAddCooldown((previous) => Math.max(0, previous - 1));
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, [searchAddCooldown]);
+
+  const showTransitionOverlay = useCallback((text = "Switching tracks...", durationMs = 950) => {
+    setTrackTransitionText(String(text || "Switching tracks..."));
+    setShowTrackTransition(true);
+
+    if (trackTransitionTimeoutRef.current) {
+      clearTimeout(trackTransitionTimeoutRef.current);
+    }
+
+    trackTransitionTimeoutRef.current = setTimeout(() => {
+      setShowTrackTransition(false);
+      trackTransitionTimeoutRef.current = null;
+    }, Math.max(300, Number(durationMs) || 950));
   }, []);
 
   useEffect(() => {
@@ -202,7 +314,10 @@ export default function MusicRoomPage() {
 
     const seedQueue = async () => {
       try {
-        await addTrackToRoomQueue(roomId, "mood", 6);
+        await addTrackToRoomQueue(roomId, "mood", 1, "default", {
+          instant: true,
+          timeoutMs: 8000,
+        });
       } catch (err) {
         setLocalError(
           err?.response?.data?.message
@@ -236,15 +351,73 @@ export default function MusicRoomPage() {
     registerDevice();
   }, [isHost, roomId]);
 
+  useEffect(() => {
+    if (!isHost || !roomId || !isPlaying) {
+      return;
+    }
+
+    const activeTrackId = String(displayTrack?.id || "").trim();
+    const hasUpcoming = displayQueue.length > 0;
+    const safeDuration = Number(duration) || 0;
+    const safeProgress = Number(progress) || 0;
+
+    if (!activeTrackId || !hasUpcoming || safeDuration <= 0) {
+      return;
+    }
+
+    // Trigger only when playback is effectively at the end of the current song.
+    if (safeProgress < safeDuration - 500) {
+      return;
+    }
+
+    const guard = autoAdvanceRef.current;
+    const now = Date.now();
+    if (guard.inFlight) {
+      return;
+    }
+
+    if (guard.lastTrackId === activeTrackId && now - guard.lastAttemptAt < 4000) {
+      return;
+    }
+
+    guard.inFlight = true;
+    guard.lastTrackId = activeTrackId;
+    guard.lastAttemptAt = now;
+
+    showTransitionOverlay("Up next...", 900);
+
+    playNextRoomTrack(roomId)
+      .then(() => {
+        setLocalError("");
+      })
+      .catch((err) => {
+        setLocalError(err?.response?.data?.message || "Could not auto-play the next track");
+      })
+      .finally(() => {
+        autoAdvanceRef.current.inFlight = false;
+      });
+  }, [
+    isHost,
+    roomId,
+    isPlaying,
+    displayTrack?.id,
+    displayQueue.length,
+    duration,
+    progress,
+    showTransitionOverlay,
+  ]);
+
   const handlePlayPause = async () => {
     if (!isHost || !roomId) {
       return;
     }
 
+    setPlaybackActionLoading(true);
+
     try {
       if (isPlaying) {
-        await pauseRoom(roomId);
         setIsPlaying(false);
+        await pauseRoom(roomId);
         return;
       }
 
@@ -254,11 +427,14 @@ export default function MusicRoomPage() {
         return;
       }
 
-      await playRoom(roomId, trackId, deviceIdRef.current || undefined);
       setIsPlaying(true);
+      await playRoom(roomId, trackId, deviceIdRef.current || undefined);
       setLocalError("");
     } catch (err) {
+      setIsPlaying((previous) => !previous);
       setLocalError(err?.response?.data?.message || "Playback control failed");
+    } finally {
+      setPlaybackActionLoading(false);
     }
   };
 
@@ -268,6 +444,7 @@ export default function MusicRoomPage() {
     }
 
     const optimisticNextTrack = displayQueue[0] || null;
+    showTransitionOverlay("Loading next song...", 1200);
     if (optimisticNextTrack?.id) {
       setOptimisticTrack(optimisticNextTrack);
       setProgress(0);
@@ -324,8 +501,13 @@ export default function MusicRoomPage() {
 
     try {
       const vote = voteType === "upvote" ? "dope" : "drop";
-      await voteRoomTrack(roomId, { trackId, vote });
+      const response = await voteRoomTrack(roomId, { trackId, vote });
       setUserVotes((prev) => ({ ...prev, [trackId]: voteType }));
+
+      if (response?.autoSkipped || response?.autoAdvancedByDope) {
+        showTransitionOverlay("Crowd vote triggered next song...", 1200);
+      }
+
       setLocalError("");
     } catch (err) {
       setLocalError(err?.response?.data?.message || "Vote failed");
@@ -346,37 +528,112 @@ export default function MusicRoomPage() {
     setLocalError("");
 
     try {
+      let response = null;
       if (addTrackMode === "mood") {
-        await addTrackToRoomQueue(roomId, "mood", 5);
+        if (moodAddVariant === "tri") {
+          try {
+            response = await addTrackToRoomQueue(roomId, "mood", 3, "tri-language");
+          } catch (firstTriError) {
+            if (!isTriLanguageRetryableError(firstTriError)) {
+              throw firstTriError;
+            }
+
+            setLocalError("Fetching 3-language pack... retrying in 2s...");
+            await waitForMs(2000);
+            response = await addTrackToRoomQueue(roomId, "mood", 3, "tri-language");
+          }
+        } else {
+          response = await addTrackToRoomQueue(roomId, "mood", 1, "default");
+        }
       } else if (addTrackMode === "search") {
-        await addTrackToRoomQueueByQuery(roomId, addTrackInput.trim());
+        if (searchAddCooldown > 0) {
+          setLocalError(`Please wait ${searchAddCooldown}s before searching again.`);
+          return;
+        }
+
+        const query = addTrackInput.trim();
+        setSearchAddCooldown(SEARCH_ADD_COOLDOWN_SECONDS);
+        try {
+          response = await addTrackToRoomQueueByQuery(roomId, query);
+        } catch (firstSearchError) {
+          if (!isSpotifyRateLimitError(firstSearchError)) {
+            throw firstSearchError;
+          }
+
+          setLocalError("Spotify is rate limited. Retrying in 2s...");
+          await waitForMs(2000);
+          response = await addTrackToRoomQueueByQuery(roomId, query);
+        }
       } else {
-        await addTrackToRoomQueueByLink(roomId, addTrackInput.trim());
+        response = await addTrackToRoomQueueByLink(roomId, addTrackInput.trim());
+      }
+
+      setLocalError("");
+
+      const fallbackSource = String(response?.source || response?.recommendationSource || "").toLowerCase();
+      if (fallbackSource.includes("fallback-no-spotify")) {
+        const notice = "Host Spotify is not connected. Added fallback results. Reconnect Spotify for exact matching.";
+        setSpotifyReconnectNotice(notice);
+        setLocalError("");
+      } else {
+        setSpotifyReconnectNotice("");
       }
 
       setAddTrackInput("");
       setShowAddTrackModal(false);
     } catch (err) {
-      setLocalError(err?.response?.data?.message || "Failed to add track");
+      let message = err?.response?.data?.message || err?.message || "Failed to add track";
+      const reason = String(err?.response?.data?.reason || "").toLowerCase();
+      if (addTrackMode === "mood" && moodAddVariant === "tri" && reason === "tri-language-incomplete") {
+        message = "Could not fetch all 3 language tracks right now. Please retry in a moment.";
+      }
+      if (addTrackMode === "search" && isSpotifyRateLimitError(err)) {
+        message = "Spotify is still rate limited. Please try again in a few seconds.";
+      }
+      setLocalError(
+        message,
+      );
+
+      if (isHostSpotifyMissingMessage(message)) {
+        setSpotifyReconnectNotice("Host Spotify is not connected. Reconnect Spotify to enable exact search and full mood recommendations.");
+      } else {
+        setSpotifyReconnectNotice("");
+      }
     } finally {
       setAddTrackLoading(false);
     }
   };
 
-  const handleLeaveRoom = async () => {
-    if (!roomId) {
-      navigate("/join-create");
+  const handleReconnectSpotify = () => {
+    if (typeof window === "undefined") {
       return;
     }
 
+    setSpotifyReconnectNotice("");
+    window.location.assign(spotifyLoginUrl);
+  };
+
+  const handleRemoveQueuedTrack = async (trackId) => {
+    if (!roomId || !trackId) {
+      return;
+    }
+
+    setLocalError("");
+    setRemovingTrackIds((previous) => ({
+      ...previous,
+      [trackId]: true,
+    }));
+
     try {
-      const fallbackName = readAuthUser()?.displayName || "guest";
-      await leaveRoom(roomId, { userName: session?.userName || fallbackName });
-    } catch {
-      // User should still be able to leave locally.
+      await removeTrackFromRoomQueue(roomId, trackId);
+    } catch (err) {
+      setLocalError(err?.response?.data?.message || "Could not remove this track from queue");
     } finally {
-      clearSession();
-      navigate("/join-create");
+      setRemovingTrackIds((previous) => {
+        const next = { ...previous };
+        delete next[trackId];
+        return next;
+      });
     }
   };
 
@@ -399,7 +656,10 @@ export default function MusicRoomPage() {
           <h2 className="text-2xl font-headline font-bold mb-2">Room Not Found</h2>
           <p className="text-on-surface-variant mb-6">{error}</p>
           <button
-            onClick={() => navigate("/join-create")}
+            onClick={() => {
+              clearSession();
+              navigate("/join-create");
+            }}
             className="px-8 py-3 bg-gradient-to-r from-primary to-primary-container text-on-primary-container font-headline font-bold rounded-full hover:scale-105 transition-all"
           >
             Back to Rooms
@@ -413,6 +673,7 @@ export default function MusicRoomPage() {
     normalizeMoodValue(room?.vibe?.dominantMood) ||
     normalizeMoodValue(room?.theme) ||
     "chill";
+  const moodAddButtonStyle = MOOD_ADD_BUTTON_STYLES[dominantMood] || MOOD_ADD_BUTTON_STYLES.chill;
   const moodLabel = dominantMood.toUpperCase();
   const energy = Number(room?.vibe?.energy) || 50;
   const progressPercent = duration > 0 ? Math.min(100, (progress / duration) * 100) : 0;
@@ -422,12 +683,34 @@ export default function MusicRoomPage() {
       <TopAppBar
         navItems={[
           { label: "Home", to: "/" },
-          { label: "My Rooms", to: "/join-create" },
-          { label: "Mood Settings", to: "/join-create" },
+          { label: "My Rooms", to: "/my-rooms" },
+          { label: "Mood", to: `/mood-selection/${roomId}` },
         ]}
         onQRClick={() => setShowQRModal(true)}
         onProfileClick={() => navigate("/login")}
       />
+
+      <div className="fixed top-20 right-4 md:right-6 z-[70]">
+        {reconnectNeeded ? (
+          <button
+            type="button"
+            onClick={isHost ? handleReconnectSpotify : undefined}
+            disabled={!isHost}
+            className={`px-4 py-2 rounded-full border text-xs font-bold uppercase tracking-widest shadow-lg backdrop-blur-sm transition-all ${
+              isHost
+                ? "bg-amber-500/20 border-amber-300/50 text-amber-100 hover:scale-105"
+                : "bg-amber-500/15 border-amber-300/30 text-amber-100/80 cursor-not-allowed"
+            }`}
+            title={isHost ? "Reconnect Spotify" : "Ask the host to reconnect Spotify"}
+          >
+            Spotify: {spotifyStatusText}
+          </button>
+        ) : (
+          <div className="px-4 py-2 rounded-full border border-emerald-300/40 bg-emerald-500/20 text-emerald-100 text-xs font-bold uppercase tracking-widest shadow-lg backdrop-blur-sm">
+            Spotify: {spotifyStatusText}
+          </div>
+        )}
+      </div>
 
       <aside className="hidden xl:flex fixed left-0 top-0 h-full z-[60] flex-col p-6 bg-[#131314] w-72 rounded-r-[3rem] shadow-2xl shadow-black transition-all ease-in-out duration-300">
         <div className="flex flex-col gap-2 mt-20">
@@ -445,14 +728,20 @@ export default function MusicRoomPage() {
               <span className="material-symbols-outlined">home</span>
               <span>Room</span>
             </button>
-            <button type="button" className="flex items-center gap-4 px-6 py-4 text-[#adaaab] hover:text-white hover:bg-[#262627]/50 rounded-full transition-all ease-in-out duration-300 text-left" onClick={() => setShowQRModal(true)}>
-              <span className="material-symbols-outlined">qr_code_2</span>
-              <span>Share QR</span>
+            <button type="button" className="flex items-center gap-4 px-6 py-4 text-[#adaaab] hover:text-white hover:bg-[#262627]/50 rounded-full transition-all ease-in-out duration-300 text-left" onClick={() => navigate("/my-rooms")}>
+              <span className="material-symbols-outlined">door_open</span>
+              <span>My Rooms</span>
             </button>
-            <button type="button" className="flex items-center gap-4 px-6 py-4 text-[#adaaab] hover:text-white hover:bg-[#262627]/50 rounded-full transition-all ease-in-out duration-300 text-left" onClick={handleLeaveRoom}>
-              <span className="material-symbols-outlined">logout</span>
-              <span>Leave Room</span>
+            <button type="button" className="flex items-center gap-4 px-6 py-4 text-[#adaaab] hover:text-white hover:bg-[#262627]/50 rounded-full transition-all ease-in-out duration-300 text-left" onClick={() => navigate(`/mood-selection/${roomId}`)}>
+              <span className="material-symbols-outlined">tune</span>
+              <span>Mood Settings</span>
             </button>
+            {isHost && (
+              <button type="button" className="flex items-center gap-4 px-6 py-4 text-[#adaaab] hover:text-white hover:bg-[#262627]/50 rounded-full transition-all ease-in-out duration-300 text-left" onClick={() => navigate(`/room/${roomId}/settings`)}>
+                <span className="material-symbols-outlined">settings</span>
+                <span>Room Settings</span>
+              </button>
+            )}
           </nav>
         </div>
       </aside>
@@ -487,6 +776,23 @@ export default function MusicRoomPage() {
           </div>
         )}
 
+        {spotifyReconnectNotice && (
+          <div className="mb-6 glass-card p-4 rounded-lg border border-secondary/40 bg-secondary/10">
+            <p className="text-sm text-white mb-3">{spotifyReconnectNotice}</p>
+            {isHost ? (
+              <button
+                type="button"
+                onClick={handleReconnectSpotify}
+                className="px-5 py-2 rounded-full bg-gradient-to-r from-secondary to-secondary-dim text-on-secondary text-xs font-bold uppercase tracking-widest hover:scale-105 transition-all"
+              >
+                Reconnect Spotify
+              </button>
+            ) : (
+              <p className="text-xs text-on-surface-variant">Only the host can reconnect Spotify for exact search results.</p>
+            )}
+          </div>
+        )}
+
         <div className="music-room-main-grid grid grid-cols-1 lg:grid-cols-12 gap-8">
           <section className="lg:col-span-3 order-3 lg:order-1">
             <h3 className="text-on-surface font-headline font-bold text-xl mb-6 px-2">Friends in the Room</h3>
@@ -495,7 +801,7 @@ export default function MusicRoomPage() {
                 <div className="bg-surface-container rounded-lg p-4 text-on-surface-variant text-sm">No participants yet.</div>
               )}
               {participantRows.map((participant) => {
-                const meta = moodMeta[participant.mood] || moodMeta.chill;
+                const meta = MOOD_META[participant.mood] || MOOD_META.chill;
                 return (
                   <div key={participant.name} className="bg-surface-container rounded-lg p-4 flex items-center gap-4 hover:bg-surface-container-highest transition-colors cursor-pointer group">
                     <div className="relative">
@@ -523,8 +829,14 @@ export default function MusicRoomPage() {
           <section className="lg:col-span-6 order-1 lg:order-2">
             <div className="bg-surface-container-highest rounded-xl p-8 glow-primary relative overflow-hidden flex flex-col items-center">
               <div key={`cover-${displayTrack?.id || "none"}`} className="w-full aspect-square max-w-[320px] rounded-lg shadow-2xl mb-8 overflow-hidden relative group track-swap-fade">
-                <img alt={displayTrack?.name || "Now playing"} className="w-full h-full object-cover" src={getTrackImage(displayTrack)} />
+                <img alt={displayTrack?.name || "Now playing"} className="w-full h-full object-cover" src={getTrackImage(displayTrack)} onError={handleTrackImageError} />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
+                {showTrackTransition && (
+                  <div className="absolute inset-0 bg-black/55 backdrop-blur-[2px] flex flex-col items-center justify-center gap-3">
+                    <div className="w-10 h-10 border-2 border-secondary border-t-transparent rounded-full animate-spin"></div>
+                    <span className="text-xs tracking-[0.15em] uppercase text-white font-bold text-center px-4">{trackTransitionText}</span>
+                  </div>
+                )}
               </div>
 
               <div key={`meta-${displayTrack?.id || "none"}`} className="text-center mb-8 w-full track-swap-fade">
@@ -543,7 +855,7 @@ export default function MusicRoomPage() {
                   <span className="material-symbols-outlined text-4xl mb-1 text-on-surface-variant group-hover:text-secondary transition-colors" style={{ fontVariationSettings: "'FILL' 1" }}>
                     thumb_up
                   </span>
-                  <span className="text-[10px] uppercase font-bold tracking-widest text-on-surface-variant group-hover:text-white">Dope</span>
+                  <span className="text-[10px] uppercase font-bold tracking-widest text-on-surface-variant group-hover:text-white">Dope (+ priority)</span>
                 </button>
                 <button
                   onClick={() => displayTrack?.id && handleVote(displayTrack.id, "downvote")}
@@ -553,7 +865,7 @@ export default function MusicRoomPage() {
                   <span className="material-symbols-outlined text-4xl mb-1 text-on-surface-variant group-hover:text-error transition-colors" style={{ fontVariationSettings: "'FILL' 1" }}>
                     thumb_down
                   </span>
-                  <span className="text-[10px] uppercase font-bold tracking-widest text-on-surface-variant group-hover:text-white">Drop</span>
+                  <span className="text-[10px] uppercase font-bold tracking-widest text-on-surface-variant group-hover:text-white">Drop (skip vote)</span>
                 </button>
               </div>
 
@@ -571,15 +883,15 @@ export default function MusicRoomPage() {
                 <button
                   type="button"
                   onClick={handlePlayPause}
-                  disabled={!isHost}
+                  disabled={!isHost || playbackActionLoading}
                   className="rounded-full py-3 px-4 bg-surface-container-low text-on-surface border border-outline-variant/20 hover:bg-surface-container-highest disabled:opacity-50"
                 >
-                  {isPlaying ? "Pause" : "Play"}
+                  {playbackActionLoading ? "Working..." : (isPlaying ? "Pause" : "Play")}
                 </button>
                 <button
                   type="button"
                   onClick={handleSkip}
-                  disabled={!isHost}
+                  disabled={!isHost || playbackActionLoading}
                   className="rounded-full py-3 px-4 bg-surface-container-low text-on-surface border border-outline-variant/20 hover:bg-surface-container-highest disabled:opacity-50"
                 >
                   Next
@@ -601,6 +913,10 @@ export default function MusicRoomPage() {
               {!isHost && (
                 <p className="text-xs text-on-surface-variant mt-4">Only the host can control playback and volume.</p>
               )}
+
+              {isHost && playbackActionLoading && (
+                <p className="text-xs text-secondary mt-4 uppercase tracking-widest">Syncing playback...</p>
+              )}
             </div>
           </section>
 
@@ -618,7 +934,7 @@ export default function MusicRoomPage() {
                 return (
                   <div key={track.id} className="bg-surface-container rounded-lg p-3 flex items-center gap-3 relative group">
                     <div className="w-12 h-12 rounded bg-surface-container-highest overflow-hidden shrink-0">
-                      <img alt={track.name} className="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all" src={getTrackImage(track)} />
+                      <img alt={track.name} className="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all" src={getTrackImage(track)} onError={handleTrackImageError} />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="text-sm font-bold text-white truncate">{track.name}</div>
@@ -634,6 +950,17 @@ export default function MusicRoomPage() {
                       </span>
                       <span className="text-[10px] font-bold text-white">{Number(track.voteScore) || 0}</span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveQueuedTrack(track.id)}
+                      disabled={Boolean(removingTrackIds[track.id])}
+                      className="flex items-center justify-center bg-surface-container-low rounded-md px-2 py-1 min-w-[36px] text-on-surface-variant hover:text-error disabled:opacity-50 disabled:cursor-not-allowed"
+                      title="Remove from queue"
+                    >
+                      <span className="material-symbols-outlined text-lg" style={{ fontVariationSettings: "'FILL' 1" }}>
+                        delete
+                      </span>
+                    </button>
                   </div>
                 );
               })}
@@ -641,21 +968,33 @@ export default function MusicRoomPage() {
             <button
               type="button"
               onClick={() => setShowAddTrackModal(true)}
-              className="w-full mt-6 py-4 rounded-full bg-surface-container-highest text-on-surface-variant text-xs font-bold uppercase tracking-[0.2em] hover:text-white transition-colors border border-outline-variant/10"
+              className={`w-full mt-6 py-4 rounded-full text-xs font-bold uppercase tracking-[0.2em] transition-all border hover:scale-[1.02] ${moodAddButtonStyle}`}
             >
               Add to Queue
             </button>
+            {searchAddCooldown > 0 && (
+              <p className="text-[11px] text-on-surface-variant text-center mt-2">
+                Search cooldown: {searchAddCooldown}s
+              </p>
+            )}
           </section>
         </div>
       </main>
 
-      <button
-        type="button"
-        onClick={() => setShowAddTrackModal(true)}
-        className="music-room-fab fixed right-6 bottom-32 md:bottom-12 z-40 w-16 h-16 rounded-full bg-gradient-to-br from-primary to-primary-container flex items-center justify-center text-on-primary-container shadow-2xl hover:scale-110 active:scale-95 transition-all glow-primary"
-      >
-        <span className="material-symbols-outlined text-3xl">add</span>
-      </button>
+      <div className="music-room-fab fixed right-6 bottom-32 md:bottom-12 z-40">
+        <button
+          type="button"
+          onClick={() => setShowAddTrackModal(true)}
+          className="w-16 h-16 rounded-full bg-gradient-to-br from-primary to-primary-container flex items-center justify-center text-on-primary-container shadow-2xl hover:scale-110 active:scale-95 transition-all glow-primary relative"
+        >
+          <span className="material-symbols-outlined text-3xl">add</span>
+          {searchAddCooldown > 0 && (
+            <span className="absolute -top-1 -right-1 min-w-[22px] h-[22px] px-1 rounded-full bg-secondary text-on-secondary text-[10px] font-black flex items-center justify-center border border-secondary-dim">
+              {searchAddCooldown}
+            </span>
+          )}
+        </button>
+      </div>
 
       <BottomNavBar activeTab="player" />
 
@@ -695,7 +1034,7 @@ export default function MusicRoomPage() {
                     : "bg-surface-container hover:bg-surface-container-high"
                 }`}
               >
-                Search
+                {searchAddCooldown > 0 ? `Search (${searchAddCooldown}s)` : "Search"}
               </button>
               <button
                 onClick={() => setAddTrackMode("link")}
@@ -709,8 +1048,51 @@ export default function MusicRoomPage() {
               </button>
             </div>
 
+            {spotifyReconnectNotice && (
+              <div className="mb-4 rounded-lg border border-secondary/40 bg-secondary/10 p-3">
+                <p className="text-xs text-white mb-2">{spotifyReconnectNotice}</p>
+                {isHost ? (
+                  <button
+                    type="button"
+                    onClick={handleReconnectSpotify}
+                    className="px-4 py-2 rounded-full bg-gradient-to-r from-secondary to-secondary-dim text-on-secondary text-[10px] font-bold uppercase tracking-widest"
+                  >
+                    Reconnect Spotify
+                  </button>
+                ) : (
+                  <p className="text-[11px] text-on-surface-variant">Ask the host to reconnect Spotify.</p>
+                )}
+              </div>
+            )}
+
             {addTrackMode === "mood" ? (
-              <p className="text-on-surface-variant text-sm mb-6">AI will add tracks based on the current room mood and votes.</p>
+              <div className="mb-6">
+                <p className="text-on-surface-variant text-sm mb-4">Choose mood-add mode:</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setMoodAddVariant("single")}
+                    className={`rounded-lg px-4 py-3 text-sm font-bold border transition-all ${
+                      moodAddVariant === "single"
+                        ? "bg-primary text-on-primary border-primary"
+                        : "bg-surface-container border-outline-variant/20 hover:bg-surface-container-highest"
+                    }`}
+                  >
+                    Add 1 Mood Song
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMoodAddVariant("tri")}
+                    className={`rounded-lg px-4 py-3 text-sm font-bold border transition-all ${
+                      moodAddVariant === "tri"
+                        ? "bg-secondary text-on-secondary border-secondary"
+                        : "bg-surface-container border-outline-variant/20 hover:bg-surface-container-highest"
+                    }`}
+                  >
+                    Add 3 (EN + HI + KN)
+                  </button>
+                </div>
+              </div>
             ) : (
               <input
                 type="text"
@@ -723,14 +1105,31 @@ export default function MusicRoomPage() {
 
             <button
               onClick={handleAddTrack}
-              disabled={addTrackLoading || (addTrackMode !== "mood" && !addTrackInput.trim())}
-              className="w-full bg-gradient-to-r from-secondary to-secondary-dim text-on-secondary font-headline font-bold py-4 rounded-full hover:scale-105 active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              disabled={
+                addTrackLoading
+                || (addTrackMode !== "mood" && !addTrackInput.trim())
+                || (addTrackMode === "search" && searchAddCooldown > 0)
+              }
+              className={`w-full font-headline font-bold py-4 rounded-full hover:scale-105 active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed border ${moodAddButtonStyle}`}
             >
-              {addTrackLoading ? "Adding..." : "Add to Queue"}
+              {addTrackLoading
+                ? "Adding..."
+                : addTrackMode === "search" && searchAddCooldown > 0
+                  ? `Cooldown (${searchAddCooldown}s)`
+                : addTrackMode === "mood"
+                  ? (moodAddVariant === "tri" ? "Add 3-Language Pack" : "Add Single Mood Song")
+                  : "Add to Queue"}
             </button>
+
+            {addTrackMode === "search" && searchAddCooldown > 0 && (
+              <p className="text-[11px] text-on-surface-variant text-center mt-2">
+                Search cooldown active to avoid Spotify rate limits.
+              </p>
+            )}
           </div>
         </div>
       )}
+
     </div>
   );
 }

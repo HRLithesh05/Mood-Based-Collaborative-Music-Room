@@ -2,8 +2,8 @@ import { Link } from 'react-router-dom';
 
 const defaultNavItems = [
   { label: 'Home', to: '/' },
-  { label: 'My Rooms', to: '/join-create' },
-  { label: 'Mood Settings', to: '/join-create' },
+  { label: 'My Rooms', to: '/my-rooms' },
+  { label: 'Explore', to: '/join-create' },
 ];
 
 export default function TopAppBar({ onQRClick, onProfileClick, navItems = defaultNavItems }) {

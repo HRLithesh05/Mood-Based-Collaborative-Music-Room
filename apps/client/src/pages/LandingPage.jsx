@@ -25,8 +25,8 @@ export default function LandingPage() {
       <TopAppBar
         navItems={[
           { label: "Home", to: "/" },
+          { label: "My Rooms", to: "/my-rooms" },
           { label: "Explore", to: "/join-create" },
-          { label: "Pricing", to: "/join-create" },
         ]}
         onQRClick={() => setShowQRModal(true)}
         onProfileClick={() => navigate("/login")}

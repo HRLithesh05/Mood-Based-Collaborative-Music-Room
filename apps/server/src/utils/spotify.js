@@ -51,7 +51,13 @@ export async function ensureFreshSpotifySessionForUser(
   userId,
   { minValidityMs = 60_000, forceRefresh = false } = {},
 ) {
-  const user = await User.findById(userId);
+  let user = null;
+  try {
+    user = await User.findById(userId);
+  } catch {
+    return { ok: false, reason: "user_not_found" };
+  }
+
   if (!user) {
     return { ok: false, reason: "user_not_found" };
   }

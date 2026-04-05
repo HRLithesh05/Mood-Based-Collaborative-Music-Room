@@ -73,6 +73,7 @@ HOW_TO_RUN.md
 .env.example
 **/.env.example
 scripts
+SIMPLE_RUN_INSTRUCTIONS.md
 # Local tunnel and secret material
 ngrok.yml
 *.pem

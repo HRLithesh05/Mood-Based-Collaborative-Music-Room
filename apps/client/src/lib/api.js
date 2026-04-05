@@ -129,8 +129,18 @@ export async function leaveRoom(roomId, payload) {
   return data;
 }
 
+export async function updateRoomSettings(roomId, payload) {
+  const { data } = await api.patch(`/rooms/${roomId}/settings`, payload);
+  return data;
+}
+
 export async function submitMood(roomId, payload) {
   const { data } = await api.post(`/rooms/${roomId}/mood`, payload);
+  return data;
+}
+
+export async function classifyMood(payload) {
+  const { data } = await api.post("/rooms/mood/classify", payload);
   return data;
 }
 
@@ -172,14 +182,52 @@ export async function voteRoomTrack(roomId, payload) {
   return data;
 }
 
-export async function addTrackToRoomQueue(roomId, strategy = "auto", count) {
+export async function addTrackToRoomQueue(roomId, strategy = "auto", count, languagePlan, options = {}) {
   const payload = { strategy };
   if (Number.isFinite(count)) {
     payload.count = Math.max(1, Math.floor(Number(count)));
   }
 
-  const { data } = await api.post(`/music/${roomId}/queue/add`, payload);
-  return data;
+  if (languagePlan) {
+    payload.languagePlan = languagePlan;
+  }
+
+  if (options?.instant) {
+    payload.instant = true;
+  }
+
+  const requestTimeout = Number.isFinite(options?.timeoutMs)
+    ? Math.max(2000, Math.floor(Number(options.timeoutMs)))
+    : 30000;
+
+  try {
+    const { data } = await api.post(`/music/${roomId}/queue/add`, payload, {
+      timeout: requestTimeout,
+    });
+    return data;
+  } catch (error) {
+    const timedOut = String(error?.code || "").toUpperCase() === "ECONNABORTED"
+      || /timeout/i.test(String(error?.message || ""));
+    const isSingleMoodAdd = strategy === "mood" && Number(payload.count || 0) <= 1;
+    const canRetryInstant = !options?.instant && isSingleMoodAdd;
+
+    if (!timedOut || !canRetryInstant) {
+      throw error;
+    }
+
+    const { data } = await api.post(
+      `/music/${roomId}/queue/add`,
+      {
+        ...payload,
+        instant: true,
+      },
+      {
+        timeout: 8000,
+      },
+    );
+
+    return data;
+  }
 }
 
 export async function addTrackToRoomQueueByQuery(roomId, query) {
@@ -189,6 +237,11 @@ export async function addTrackToRoomQueueByQuery(roomId, query) {
 
 export async function addTrackToRoomQueueByLink(roomId, spotifyUrl) {
   const { data } = await api.post(`/music/${roomId}/queue/add-link`, { spotifyUrl });
+  return data;
+}
+
+export async function removeTrackFromRoomQueue(roomId, trackId) {
+  const { data } = await api.delete(`/music/${roomId}/queue/${encodeURIComponent(trackId)}`);
   return data;
 }
 

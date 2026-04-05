@@ -1,3 +1,5 @@
+import { MOOD_META, normalizeMoodValue } from "../../lib/moods";
+
 export default function ParticipantsList({ participants = [], hostUserId }) {
   if (!participants || participants.length === 0) {
     return (
@@ -72,14 +74,10 @@ export default function ParticipantsList({ participants = [], hostUserId }) {
                 {participant.currentMood && (
                   <div className="flex items-center gap-1 mt-1">
                     <span className="text-xs">
-                      {participant.currentMood === 'happy' && '😊'}
-                      {participant.currentMood === 'chill' && '😌'}
-                      {participant.currentMood === 'sad' && '🌊'}
-                      {participant.currentMood === 'hype' && '🔥'}
-                      {participant.currentMood === 'focused' && '🧠'}
+                      {(MOOD_META[normalizeMoodValue(participant.currentMood)] || MOOD_META.chill).emoji}
                     </span>
                     <span className="text-xs text-on-surface-variant capitalize">
-                      {participant.currentMood}
+                      {normalizeMoodValue(participant.currentMood) || "chill"}
                     </span>
                   </div>
                 )}

@@ -1,4 +1,13 @@
-export const MOODS = ["happy", "chill", "sad", "hype", "focused"];
+export const MOODS = [
+  "happy",
+  "chill",
+  "sad",
+  "hype",
+  "focused",
+  "romantic",
+  "nostalgic",
+  "angry",
+];
 
 export const ROOM_THEMES = ["chill", "hype", "study"];
 

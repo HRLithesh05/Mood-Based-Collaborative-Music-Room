@@ -221,7 +221,7 @@ function issueAuthBundle(user) {
 }
 
 function buildGuestBundle(displayName) {
-  const safeDisplayName = String(displayName || "Guest")
+  const safeDisplayName = String(displayName || "Listener")
     .trim()
     .replace(/\s+/g, " ")
     .slice(0, 40);
@@ -229,7 +229,7 @@ function buildGuestBundle(displayName) {
   const guestUser = {
     id: guestId,
     spotifyId: "",
-    displayName: safeDisplayName || "Guest",
+    displayName: safeDisplayName || "Listener",
     email: "",
     avatarUrl: "",
     spotifyProduct: "",

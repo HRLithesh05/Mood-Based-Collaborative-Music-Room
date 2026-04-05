@@ -3,6 +3,7 @@ import { generateRoomCode } from "../utils/roomCode.js";
 
 const roomsById = new Map();
 const roomIdByCode = new Map();
+const TRACK_HISTORY_REPEAT_WINDOW = 180;
 
 const moodWeights = {
   happy: 75,
@@ -10,6 +11,9 @@ const moodWeights = {
   sad: 25,
   hype: 90,
   focused: 65,
+  romantic: 55,
+  nostalgic: 45,
+  angry: 95,
 };
 
 function aggregateVibe(moodsMap) {
@@ -53,6 +57,7 @@ function normalizeTrack(track) {
     id: track.id,
     name: track.name,
     artist: track.artist,
+    languageHint: String(track.languageHint || "").trim().toLowerCase(),
     durationMs: Number(track.durationMs) || 0,
     uri: track.uri || "",
     albumImage: track.albumImage || "",
@@ -202,6 +207,7 @@ export function createRoom({
     },
     queue: [],
     trackHistoryIds: [],
+    languageHistoryCounts: {},
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };
@@ -250,6 +256,28 @@ export function leaveRoom({ roomId, userName }) {
   touchRoom(room);
 
   return room;
+}
+
+export function updateRoomSettings({ roomId, actorUserId, name, theme }) {
+  const room = getRoomById(roomId);
+  if (!room) {
+    return { room: null, error: "Room not found" };
+  }
+
+  if (room.hostUserId && actorUserId !== room.hostUserId) {
+    return { room: null, error: "Only the host can update room settings" };
+  }
+
+  if (typeof name === "string" && name.trim()) {
+    room.name = name.trim();
+  }
+
+  if (typeof theme === "string" && theme.trim()) {
+    room.theme = theme.trim().toLowerCase();
+  }
+
+  touchRoom(room);
+  return { room };
 }
 
 export function submitMood({ roomId, userName, mood, text }) {
@@ -306,7 +334,7 @@ export function syncRoomHostSpotifySession({
   return room;
 }
 
-export function addTrackToQueue({ roomId, track }) {
+export function addTrackToQueue({ roomId, track, allowHistoryRepeat = false }) {
   const room = getRoomById(roomId);
   if (!room) {
     return null;
@@ -321,20 +349,25 @@ export function addTrackToQueue({ roomId, track }) {
     room.trackHistoryIds = [];
   }
 
+  if (!room.languageHistoryCounts || typeof room.languageHistoryCounts !== "object") {
+    room.languageHistoryCounts = {};
+  }
+
   const currentTrackId = room.playback.currentTrackId || room.queue[0]?.id || "";
   const existing = room.queue.find((item) => item.id === nextTrackId);
-  if (nextTrackId === currentTrackId || existing) {
+  const recentHistory = room.trackHistoryIds.slice(-TRACK_HISTORY_REPEAT_WINDOW);
+  const wasSeenBefore = recentHistory.includes(nextTrackId);
+  if (nextTrackId === currentTrackId || existing || (!allowHistoryRepeat && wasSeenBefore)) {
     touchRoom(room);
     return room;
   }
 
-  room.queue.push(normalizeTrack(track));
-  if (!room.trackHistoryIds.includes(nextTrackId)) {
-    room.trackHistoryIds.push(nextTrackId);
-    if (room.trackHistoryIds.length > 1200) {
-      room.trackHistoryIds = room.trackHistoryIds.slice(-1200);
-    }
-  }
+  const normalizedTrack = normalizeTrack(track);
+  room.queue.push(normalizedTrack);
+  room.trackHistoryIds.push(nextTrackId);
+
+  const languageBucket = String(normalizedTrack.languageHint || "global").trim().toLowerCase() || "global";
+  room.languageHistoryCounts[languageBucket] = Number(room.languageHistoryCounts[languageBucket] || 0) + 1;
 
   if (!room.playback.currentTrackId) {
     room.playback.currentTrackId = nextTrackId;
@@ -344,6 +377,48 @@ export function addTrackToQueue({ roomId, track }) {
 
   touchRoom(room);
   return room;
+}
+
+export function removeTrackFromQueue({ roomId, actorName, trackId }) {
+  const room = getRoomById(roomId);
+  if (!room) {
+    return { room: null, error: "Room not found" };
+  }
+
+  const normalizedTrackId = String(trackId || "").trim();
+  if (!normalizedTrackId) {
+    return { room, error: "Track not found", removedCurrentTrack: false };
+  }
+
+  ensureParticipant(room, actorName || "listener");
+
+  const currentTrackId = room.playback.currentTrackId || room.queue[0]?.id || "";
+  const removeIndex = room.queue.findIndex((item) => item.id === normalizedTrackId);
+  if (removeIndex < 0) {
+    return { room, error: "Track not found", removedCurrentTrack: false };
+  }
+
+  const removedCurrentTrack = currentTrackId === normalizedTrackId;
+  room.queue.splice(removeIndex, 1);
+
+  if (removedCurrentTrack) {
+    const nextTrack = room.queue[0] || null;
+    room.playback.currentTrackId = nextTrack?.id || "";
+    room.playback.positionMs = 0;
+
+    if (!nextTrack) {
+      room.playback.isPlaying = false;
+      room.playback.startedAt = "";
+    }
+  }
+
+  touchRoom(room);
+
+  return {
+    room,
+    removedCurrentTrack,
+    removedTrackId: normalizedTrackId,
+  };
 }
 
 export function setPlaybackState({ roomId, actorName, isPlaying, volume, trackId }) {

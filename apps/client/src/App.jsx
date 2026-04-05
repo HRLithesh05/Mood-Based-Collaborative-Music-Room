@@ -5,7 +5,9 @@ import JoinCreatePage from "./pages/JoinCreatePage";
 import LandingPage from "./pages/LandingPage";
 import LoginPage from "./pages/LoginPage";
 import MoodSelectionPage from "./pages/MoodSelectionPage";
+import MyRoomsPage from "./pages/MyRoomsPage";
 import MusicRoomPage from "./pages/MusicRoomPage";
+import RoomSettingsPage from "./pages/RoomSettingsPage";
 import RegisterPage from "./pages/RegisterPage";
 import SpotifyEntryPage from "./pages/SpotifyEntryPage";
 import { resolvePreferredNetworkOrigin } from "./lib/runtime";
@@ -55,8 +57,11 @@ function AnimatedRoutes() {
         <Route path="/login/spotify" element={<SpotifyEntryPage />} />
         <Route path="/auth/callback" element={<AuthCallbackPage />} />
         <Route path="/join-create" element={<JoinCreatePage />} />
+        <Route path="/my-rooms" element={<MyRoomsPage />} />
         <Route path="/join" element={<JoinCreatePage />} />
+        <Route path="/mood-selection" element={<MoodSelectionPage />} />
         <Route path="/room/:roomId" element={<MusicRoomPage />} />
+        <Route path="/room/:roomId/settings" element={<RoomSettingsPage />} />
         <Route path="/mood-selection/:roomId" element={<MoodSelectionPage />} />
         <Route path="/music-room/:roomId" element={<MusicRoomPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
