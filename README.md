@@ -1,5 +1,5 @@
 # MusicRoom (Mood-Based Collaborative Music Room)
-V1
+
 MusicRoom is a real-time collaborative listening app where participants join a room, share mood signals, and control a Spotify-backed queue together.
 
 ## Overview
